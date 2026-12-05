@@ -1,7 +1,8 @@
 #!/bin/sh
 # Builds the iPad web bundle, then builds the Xcode project for a physical
-# iPad and installs + launches it there. Run it again every 7 days while the
-# app is signed with the free Personal Team.
+# iPad and installs + launches it there. Run it again once a year while the
+# app is signed with the paid Developer Program team (every 7 days with a
+# free Personal Team).
 #
 # Usage: ./ipad-install [device name or identifier]
 #   With no argument, uses the one paired physical iPad (errors if there are
