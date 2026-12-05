@@ -116,7 +116,8 @@ npx cap open ios    # opens the project in Xcode
      and let it restart;
    - trust your profile under **Settings → General → VPN & Device Management**.
 
-With a free Apple developer account the app stops opening after **7 days**.
+With a free Apple developer account the app stops opening after **7 days**;
+with a paid Apple Developer Program account, after **a year**.
 Plug in and press ⌘R again to renew it; your data is kept.
 
 `npm run assets:ios` regenerates the app icon and launch image from

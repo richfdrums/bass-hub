@@ -27,7 +27,7 @@ existing macOS Electron app, following the pattern already proven in
 | 1 | iPad navigation | **Collapsible sidebar → icon rail** (same nav component as desktop, collapsed on iPad) |
 | 2 | Images | **Remote-first**: scrape and store the TW image URL, no copy. Local override (camera/library) is **P2**. See [Phase 4](#phase-4--remote-images) |
 | 3 | Data movement | **No sync engine.** Manual snapshot exchange only: iPad imports once, iPad can export a snapshot back to the Mac. **iPad is authoritative; desktop is read-only by convention.** See [Phase 6](#phase-6--data-movement-manual-snapshots) |
-| 4 | Signing | Free Personal Team, **7-day reinstalls** accepted |
+| 4 | Signing | Paid Developer Program team, **yearly reinstalls** (was a free Personal Team with 7-day reinstalls) |
 | 5 | TypeScript | Incremental — typed seams now, components later, see [TypeScript](#typescript) |
 | 6 | Bundle ID / name | `com.richfredericks.basshub` / "Bass Hub" |
 | 7 | Branching | `feat/ipad-app-port` off `main`, Mac app kept green throughout; one PR at the end |
@@ -327,8 +327,9 @@ from Phase 4.
       `UIUserInterfaceStyle = Dark`, stale `armv7` capability removed
 - [x] `LaunchScreen.storyboard` keeps the logo centred (`scaleAspectFit`) on the app's
       background colour instead of stretching the default splash
-- [ ] Free Personal Team signing (`DEVELOPMENT_TEAM`) is **not** checked in — it is tied to
-      a person's Apple ID. Steps are in `README.md`; reinstall every 7 days
+- [ ] Team signing (`DEVELOPMENT_TEAM`) is **not** checked in — it is tied to
+      a person's Apple ID. Steps are in `README.md`; reinstall yearly on a paid team
+      (every 7 days on a free Personal Team)
 - [ ] First install from Xcode: `npx cap open ios`, pick the iPad, ⌘R — **your move**; the
       simulator is as far as this branch was verified
 
