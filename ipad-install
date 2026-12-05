@@ -1,0 +1,53 @@
+#!/bin/sh
+# Builds the iPad web bundle, then builds the Xcode project for a physical
+# iPad and installs + launches it there. Run it again every 7 days while the
+# app is signed with the free Personal Team.
+#
+# Usage: ./ipad-install [device name or identifier]
+#   With no argument, uses the one paired physical iPad (errors if there are
+#   zero or several). The iPad must be unlocked and reachable (same Wi-Fi once
+#   paired with Xcode, or plugged in).
+set -e
+cd "$(dirname "$0")"
+
+BUNDLE_ID="com.richfredericks.basshub"
+DERIVED="ios/App/build"
+
+# Pick the physical iPad (by name/identifier if given).
+DEVICES_JSON="$(mktemp)"
+trap 'rm -f "$DEVICES_JSON"' EXIT
+xcrun devicectl list devices --json-output "$DEVICES_JSON" >/dev/null
+DEVICE="$(python3 -I - "$DEVICES_JSON" "$1" <<'PY'
+import json, sys
+path, want = sys.argv[1], sys.argv[2]
+found = []
+for d in json.load(open(path))["result"]["devices"]:
+    hw, props = d.get("hardwareProperties", {}), d.get("deviceProperties", {})
+    if hw.get("reality") != "physical" or hw.get("deviceType") != "iPad":
+        continue
+    ident = d["identifier"]
+    name = props.get("name", "")
+    if not want or want in (ident, name, hw.get("udid")):
+        found.append((ident, name))
+if len(found) != 1:
+    sys.exit("Expected exactly one matching physical iPad, found %d: %s" % (len(found), found))
+print(found[0][0])
+PY
+)"
+echo "Target iPad: $DEVICE"
+
+npm run build:ios
+
+xcodebuild \
+  -project ios/App/App.xcodeproj \
+  -scheme App \
+  -configuration Debug \
+  -destination "id=$DEVICE" \
+  -derivedDataPath "$DERIVED" \
+  -allowProvisioningUpdates \
+  -allowProvisioningDeviceRegistration \
+  build
+
+APP="$DERIVED/Build/Products/Debug-iphoneos/App.app"
+xcrun devicectl device install app --device "$DEVICE" "$APP"
+xcrun devicectl device process launch --device "$DEVICE" "$BUNDLE_ID"
