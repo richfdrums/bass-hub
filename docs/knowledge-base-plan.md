@@ -227,8 +227,8 @@ Throwaway code, except for the prompts.
       a `Referer` header to YouTube requests from the main process (the page stays on `file://`), or
       serving the player page from `127.0.0.1`, either as the whole page or inside the `file://` page.
       Each played from 5:59. Without a click, autoplay started only about half the time in every
-      setup; otherwise the player sat ready at 5:59. A synthetic click didn't reach YouTube's frame,
-      so starting it with a real click is still to check. The referrer header is the smallest change.
+      setup; otherwise the player sat ready at 5:59. With the referrer header, a real click started it
+      at 5:59 with sound and no errors. The referrer header is the smallest change.
       The iPad is still to do
 - [x] Confirm FTS5 works on the iPad. Checked in the iOS 27 simulator, not yet on a real iPad
 
