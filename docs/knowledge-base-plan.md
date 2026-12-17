@@ -209,7 +209,14 @@ Throwaway code, except for the prompts.
       hover. Opus, writing from either set of points, labels each by video and year; DeepSeek's writing
       puts "more time near the bottom" next to "keep it above the fish" without saying why. Still
       untested: two different creators who disagree
-- [ ] Run the downloaded yt-dlp from a **packaged** Bass Hub (`npm run package`)
+- [x] Run the downloaded yt-dlp from a **packaged** Bass Hub (`npm run package`). Checked
+      2026-12-17 from a throwaway packaged copy (ad-hoc signed, arm64), started with `open`. It
+      downloaded `yt-dlp_macos` 2026.12.12 (38 MB, universal) with `fetch` in about 2 s, matched
+      `SHA2-256SUMS`, and saved it to `userData/bin/`. It then fetched the sample video's captions and
+      details, and listed a channel, all with no JavaScript runtime and no warnings. Each run takes
+      about 3 s to start, even the second time. The build has only an ad-hoc signature and Gatekeeper
+      rejects it, but it runs because a file the app writes itself gets no quarantine flag. So
+      download it with `fetch`, never through Electron's download manager, which adds the flag
 - [ ] Play the sample video inline from 5:59 in the packaged Mac app and on a real iPad
 - [x] Confirm FTS5 works on the iPad. Checked in the iOS 27 simulator, not yet on a real iPad
 
