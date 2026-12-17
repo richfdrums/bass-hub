@@ -1,6 +1,6 @@
 # Knowledge Base Plan
 
-**Status: Phase 0 in progress. The AI settings from Phase 1 are built for the Mac.**
+**Status: Phase 1 is built, apart from the one-time iPad handover. Phase 0 still has open checks.**
 Written 2026-12-16.
 
 **Goal:** a new Knowledge Base area in Bass Hub. Give it YouTube videos and web articles, and AI
@@ -123,7 +123,7 @@ Existing tables don't change, and neither do the database connections. What does
 | Where | Change |
 |---|---|
 | `src/core/db.ts` | `initSchema` also creates the knowledge base tables |
-| Restore on the Mac (`import-database` in `main.js`, `validateSnapshot` in `electronDb.ts`) | Show the gear, trip, link and topic counts of the file and of this Mac before replacing anything. Today the dialog shows no counts |
+| Restore on the Mac (`import-database` in `main.js`, `validateSnapshot` in `electronDb.ts`) | Show the gear, trip, link and topic counts of the file and of this Mac before replacing anything, and refuse a file that isn't a Bass Hub database |
 | Import on the iPad (`SnapshotPlugin.swift`, `Settings.jsx`) | Add the topic count to the confirm dialog. Older snapshots don't have these tables, so a missing table counts as zero |
 | `ipad-port.md`, `AGENTS.md`, and a comment in `src/shared/api.ts` | Replace "the iPad is authoritative" with the new rule |
 
@@ -204,7 +204,7 @@ Throwaway code, except for the prompts.
 - [ ] Add a second video on the same topic and rewrite, to test combining sources
 - [ ] Run the downloaded yt-dlp from a **packaged** Bass Hub (`npm run package`)
 - [ ] Play the sample video inline from 5:59 in the packaged Mac app and on a real iPad
-- [ ] Confirm FTS5 works on the iPad
+- [x] Confirm FTS5 works on the iPad. Checked in the iOS 27 simulator, not yet on a real iPad
 
 **Done when:** you've read the Strolling article and think it's worth having (yes, 2026-12-16), and
 the other checks above have an answer.
@@ -213,13 +213,13 @@ the other checks above have an answer.
 
 - [ ] **First, once:** if the iPad has newer gear or trips than the Mac, export a snapshot from it and
       restore it on the Mac. The Mac is the system of record from then on
-- [ ] The knowledge base tables
-- [ ] The restore dialog on the Mac, showing what each side has
-- [ ] Update the docs that say the iPad is authoritative
+- [x] The knowledge base tables
+- [x] The restore dialog on the Mac, showing what each side has. A restore now reopens the database in
+      place: restarting the app, as it did before, left a dead window
+- [x] Update the docs that say the iPad is authoritative
 - [x] The AI layer with both providers, and key storage on the Mac
 - [x] The AI card in Settings: both keys with connection tests, and the three model settings
-- [ ] Confirm it with your real keys. So far it has only run against a local stand-in, and against the
-      real providers with fake keys
+- [x] Confirm it with your real keys
 
 **Done when:** gear, trips and links work as before, a snapshot made before this change still restores
 on the Mac and imports on the iPad, both connection tests pass, and changing a model in the packaged

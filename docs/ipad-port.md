@@ -26,7 +26,7 @@ existing macOS Electron app, following the pattern already proven in
 |---|---|---|
 | 1 | iPad navigation | **Collapsible sidebar → icon rail** (same nav component as desktop, collapsed on iPad) |
 | 2 | Images | **Remote-first**: scrape and store the TW image URL, no copy. Local override (camera/library) is **P2**. See [Phase 4](#phase-4--remote-images) |
-| 3 | Data movement | **No sync engine.** Manual snapshot exchange only: iPad imports once, iPad can export a snapshot back to the Mac. **iPad is authoritative; desktop is read-only by convention.** See [Phase 6](#phase-6--data-movement-manual-snapshots) |
+| 3 | Data movement | **No sync engine.** Manual snapshot exchange only: the iPad imports from the Mac, and can export a snapshot back. **The Mac is the system of record** (changed 2026-12-16; it was the iPad). See [Phase 6](#phase-6--data-movement-manual-snapshots) |
 | 4 | Signing | Paid Developer Program team, **yearly reinstalls** (was a free Personal Team with 7-day reinstalls) |
 | 5 | TypeScript | Incremental — typed seams now, components later, see [TypeScript](#typescript) |
 | 6 | Bundle ID / name | `com.richfredericks.basshub` / "Bass Hub" |
@@ -272,9 +272,9 @@ and `convertFileSrc` (unproven here, but out of the v1 critical path).
 
 > **Decided.** No sync engine, no app-owned iCloud container, and no live database in a
 > synced folder. The folder is where snapshots *travel*, not where the database lives.
-> **The iPad is authoritative; the desktop is read-only by convention** (a convention, not
-> something enforced in code). If data ever needs to go back to the Mac, it goes through the
-> same snapshot exchange.
+> **The Mac is the system of record** (a convention, not something enforced in code), so data
+> normally moves Mac → iPad. This changed on 2026-12-16; until then it was the iPad. If data
+> ever needs to go back to the Mac, it goes through the same snapshot exchange.
 
 **Why not a live DB in iCloud Drive:** SQLite needs POSIX advisory locks and atomic
 renames, which file providers don't guarantee; iCloud can evict files to dataless
@@ -303,13 +303,12 @@ complete, closed file in or out — never opening one in place.
       copy under an open handle and relaunch)
 
 **Migration path:** Desktop Settings → Export → save into iCloud Drive → iPad Settings →
-Import snapshot → pick that file. To refresh the Mac later, reverse it: iPad → Export
-snapshot → import on the Mac.
+Import snapshot → pick that file. Repeat it to refresh the iPad. The reverse (iPad → Export
+snapshot → restore on the Mac) also works, but replaces everything on the Mac.
 
-**Known limitation, accepted:** this is whole-file replacement, not a merge. Because the
-desktop is read-only by convention, divergence is unlikely — but anything entered on the
-Mac after an import is lost on the next one. That's the price of no sync engine, and it's
-the right trade for a single-user app used 99% on the iPad.
+**Known limitation, accepted:** this is whole-file replacement, not a merge. Anything entered
+on the iPad after an import is lost on the next one, unless it's sent to the Mac first.
+That's the price of no sync engine.
 
 **Deferred:** a remembered "sync folder" (security-scoped bookmark) and any automatic pull.
 Only worth building if manual sharing proves tedious in practice.
@@ -393,7 +392,7 @@ its own branch/PR before `feat/ipad-capacitor`, not interleaved with the port.
 | **Cheerio in the web bundle** | Node-flavoured transitive deps can break a Vite build | Build `vite.ios.config.ts` with just the scraper before the rest |
 | **Remote images offline** | The catalog loses its images with no network — a regression from today's local copies | Accepted; placeholder is graceful. "Cache on view" only if it annoys you in practice |
 | **TW adds hotlink protection** | Images would break for every scraped item at once | Verified open today; placeholder + the existing "Open product page" link is the fallback |
-| **Snapshot import overwrites everything** | Whole-file replacement, no merge; anything entered on the Mac since the last exchange is lost | Desktop is read-only by convention; the confirm dialog names exactly what is being replaced |
+| **Snapshot import overwrites everything** | Whole-file replacement, no merge; anything entered on the iPad since the last exchange is lost | The Mac is the system of record; both apps show what the file contains before replacing anything |
 | **Schema skew on import** | An older build opening a newer DB would misread it | `PRAGMA user_version` guard in Phase 1; validate before replacing |
 | **Async DB conversion breadth** | 21 handlers, mechanical but wide | One atomic commit for Phase 1; click through all views |
 | **Forge packaging** | `dist/ios` and `ios/` would bloat or break the Mac asar | `packagerConfig.ignore` in Phase 3 |

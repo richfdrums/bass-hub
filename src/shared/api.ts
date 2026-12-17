@@ -133,8 +133,8 @@ export type PickSnapshotResult =
   | { status: 'ready'; path: string; summary: SnapshotSummary };
 
 /**
- * Whole-file snapshot exchange. iPad-only for now: the desktop moves data with
- * native open/save dialogs (DesktopApi) and is read-only by convention.
+ * Whole-file snapshot exchange. iPad-only for now: the Mac, which is the system
+ * of record, moves data with native open/save dialogs (DesktopApi).
  */
 export interface SnapshotApi {
   exportSnapshot(): Promise<FileResult>;
