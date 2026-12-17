@@ -1,0 +1,307 @@
+# Knowledge Base Plan
+
+**Status: Phase 0 in progress. The AI settings from Phase 1 are built for the Mac.** Written 2026-12-16 from
+[knowledge-base-brainstorm.md](knowledge-base-brainstorm.md) and the discussion that followed.
+
+**Goal:** a new Knowledge Base area in Bass Hub. Give it YouTube videos and web articles, and AI
+turns them into topic articles ("Strolling") that cite their sources down to the video timestamp.
+Later, an Ask AI chat answers questions from that library and your gear.
+
+---
+
+## Decisions
+
+| # | Decision | Choice | Status |
+|---|---|---|---|
+| 1 | Where importing happens | **Mac only.** The iPad reads and uses Ask AI | Confirmed |
+| 2 | Platform | **Keep Electron + Capacitor.** No replatform | Default |
+| 3 | 1:1 or master article | **Both.** Each source becomes a set of short points; topic articles are written from the points of many sources | Default |
+| 4 | Storage | **One database, and the Mac is the system of record.** The knowledge base is new tables in the existing file | Confirmed |
+| 5 | Choosing topics | AI suggests topics, preferring existing ones. You confirm before anything is written | Default |
+| 6 | Updating an article | **Only when you ask.** The topic shows "2 new sources" and an Update button; the previous version is kept | Default |
+| 7 | Video in articles | Play the YouTube video inline from the timestamp. **No local clips** | Default |
+| 8 | AI providers and models | **OpenRouter and Anthropic, side by side.** Data extraction, writing and Ask AI each have their own provider and model, set in the app's Settings | Confirmed |
+
+"Default" means proposed in the discussion and not objected to. Change any of them before Phase 2.
+
+### The Mac is the system of record
+
+This replaces the rule in [ipad-port.md](ipad-port.md) that the iPad is authoritative. Gear, trips,
+links and the knowledge base all live in `fishing_hub_v6.db`. The normal direction is Mac → iPad,
+using the snapshot export and import that exist today.
+
+Snapshots still replace the whole file and never merge, which has two effects:
+
+- **Mac → iPad:** anything entered on the iPad since its last import is lost, such as a trip logged
+  at the lake. See [Open questions](#open-questions).
+- **iPad → Mac:** still possible, but it would also put back the iPad's older copy of the knowledge
+  base. The Mac's restore dialog will show what each side has before you confirm.
+
+---
+
+## What was tested
+
+Checked on 2026-12-16 with Stem Studio's yt-dlp (2026.08.19):
+
+| Question | Result |
+|---|---|
+| Can we get captions for the sample video? | Yes. About 4,000 words with timestamps, plus 4 chapters, 30+ tags and a description that lists baits, sizes and colors |
+| Does that need a JavaScript runtime (Deno or Node)? | **Not today.** Captions, chapters and the title all came back without one. yt-dlp warns that running this way is deprecated |
+| Can we list a channel for the picker? | Yes. IDs, titles, lengths, view counts and thumbnails, with no downloads |
+| Are the captions accurate? | Mostly, but fishing terms are garbled: "demii" (Damiki), "rapola" (Rapala), "Seno" (Senko) |
+| Can we fetch Tactical Bassin's website? | The home page loads with a plain request and links to blog posts. Extracting an article's text is untested |
+
+The same video was then turned into a Strolling article by three models (`scripts/kb-spike/`), all
+through OpenRouter:
+
+| Model | Words | Points | Cost | Time |
+|---|---|---|---|---|
+| DeepSeek V4.1 Flash | 1,446 | 46 | $0.013 | 104s |
+| Claude Sonnet 5.5 | 738 | 16 | $0.067 | 28s |
+| Claude Opus 5.5 | 1,028 | 17 | $0.167 | 60s |
+
+All three were good enough to keep, and none was clearly best, so the models are settings.
+
+Not tested: yt-dlp run from a packaged Bass Hub, inline YouTube playback in either app, different
+models for extraction and writing, and calling Anthropic directly. Phases 0 and 1 cover these.
+
+---
+
+## How it works
+
+```
+ YouTube URL ─► yt-dlp ──► captions, chapters,  ─┐
+                           description, tags     ├─► AI: extract ─► points ─► you confirm
+ Web article ─► fetch ───► article text         ─┘                            the topics
+                                                                                  │
+            topic article ◄─ AI: write ◄─ all points for that topic ◄─────────────┘
+```
+
+1. **Fetch** (no AI). Save the source's text and details, so later steps never need YouTube again.
+2. **Extract** (one AI call per source). Produces *points*: short, self-contained notes, each with a
+   timestamp, a supporting quote from the transcript and a type (technique, gear, conditions, tip).
+   It also suggests topics and tags. The prompt includes the description, tags and the brands in
+   your gear catalog, so the model can correct garbled names.
+3. **Confirm.** You accept, rename or merge the suggested topics. One source can feed several.
+4. **Write** (one AI call per topic). Writes the whole article from *all* of the topic's points, so
+   it doesn't turn into a pile of appended sections. Where sources disagree, the article says so.
+
+### Keeping the AI honest
+
+- The article cites points by ID, and the app turns each ID into a link to the source and time.
+  Citations to points that don't exist are removed, and the article is flagged.
+- A point whose quote isn't found in the transcript is marked unverified.
+- Source text is untrusted: a web page could contain instructions aimed at the model. The extract
+  and write calls get no tools, and their output is shown as Markdown with raw HTML turned off.
+- Articles summarize in their own words, and always credit and link the creator.
+
+---
+
+## Data model
+
+New tables in the existing database, created by a new `src/core/kb/db.ts` called from `initSchema`:
+
+| Table | Holds |
+|---|---|
+| `kb_sources` | Type, URL, YouTube ID (unique), title, creator, date, length, description, chapters, raw text with timestamps, import status and error |
+| `kb_points` | Source, start time, type, text, quote, verified flag, and which model extracted it |
+| `kb_topics` | Name, other names ("mid-strolling", "moping"), article, previous article, when and by which model it was written |
+| `kb_topic_points` | Which points belong to which topic, and when they were added (drives "2 new sources") |
+| `kb_topic_tags` | Tags for filtering |
+| `kb_search` | Full-text index (SQLite FTS5) over points and articles |
+
+- Re-importing a source replaces its points. Topics that used them show as needing an update.
+- `user_version` stays at 1. The new tables don't affect older builds, and both import paths accept
+  only an exact version match, so raising it would make them refuse every existing snapshot.
+
+---
+
+## Changes to existing code
+
+Existing tables don't change, and neither do the database connections. What does:
+
+| Where | Change |
+|---|---|
+| `src/core/db.ts` | `initSchema` also creates the knowledge base tables |
+| Restore on the Mac (`import-database` in `main.js`, `validateSnapshot` in `electronDb.ts`) | Show the gear, trip, link and topic counts of the file and of this Mac before replacing anything. Today the dialog shows no counts |
+| Import on the iPad (`SnapshotPlugin.swift`, `Settings.jsx`) | Add the topic count to the confirm dialog. Older snapshots don't have these tables, so a missing table counts as zero |
+| `ipad-port.md`, `AGENTS.md`, and a comment in `src/shared/api.ts` | Replace "the iPad is authoritative" with the new rule |
+
+### New code
+
+| Area | Files |
+|---|---|
+| Shared logic | `src/core/kb/` (database, prompts, extract, write, search) and `src/core/ai/` (provider clients, streaming, retries) |
+| Mac only | `src/main/kb/ytdlp.ts` (install, update, run) and the import steps |
+| API | `KnowledgeApi` in `src/shared/api.ts` for both apps, `KnowledgeImportApi` for the Mac only |
+| Screens | `src/components/knowledge/`: topic list, article, import dialog, Ask AI. Also a sidebar tab and an AI card in Settings |
+
+New files are TypeScript. `react-markdown` is the one new UI dependency; it ignores raw HTML by
+default and lets citations render as our own component.
+
+### AI layer
+
+Port the design of Open Season's `AI/` folder from Swift: one provider-neutral client, an
+OpenAI-compatible adapter (OpenRouter), an Anthropic adapter built on its official SDK, retries and a
+connection test.
+
+Everything is set in an AI card on the app's Settings screen. Nothing is read from `.env`, and no
+change needs a build or a restart.
+
+| Setting | What you enter | Example |
+|---|---|---|
+| OpenRouter API key | Key, with a Test button | |
+| Anthropic API key | Key, with a Test button | |
+| Data Extraction Model | Provider and model, with a Test button | OpenRouter, DeepSeek V4.1 Flash |
+| Writing Model | Provider and model, with a Test button | Anthropic, Claude Opus 5.5 |
+| Ask AI Model | Provider and model, with a Test button | Anthropic, Claude Sonnet 5.5 |
+
+- You can save one key or both. If a model's provider has no key, Settings says so next to it.
+- The model list comes live from the provider, so new models appear without an app update. You can
+  also type a model ID.
+- Data extraction needs a model that can return structured data. Where the provider reports this, the
+  list leaves out models that can't.
+- A change applies to the next AI call. Existing articles stay as they are until you update them. You
+  can press Update at any time, even with no new sources, to rewrite an article with another model.
+- Importing a source again reuses its saved text, so you can try another extraction model without
+  going back to YouTube.
+
+**API keys never go in the database**, because snapshots would carry them to other places. Each device
+stores its own. The three model choices go in the `settings` table, so they reach the iPad with
+everything else. The iPad only uses the Ask AI one.
+
+- Mac: the key is in the login Keychain, through Apple's `security` tool. Electron's `safeStorage`
+  was tried first, but it ties the key to one exact build: after the next `npm run package` the key
+  can't be read or replaced. AI calls run in the main process, so a saved key never reaches the page.
+- iPad: the key is in the Keychain, through a small Swift plugin.
+
+### yt-dlp
+
+Download the official macOS build (38 MB) the first time you import, instead of shipping it inside
+the app. yt-dlp needs updates whenever YouTube changes, and changing a file inside the app would
+break its signature. The download is checked against yt-dlp's published SHA-256 sums and stored in
+`userData/bin/`. Settings gets an "Update yt-dlp" button, and import errors point to it.
+
+If captions start needing a JavaScript runtime, we'd have to add Deno the same way. Electron can't
+stand in for Node, because `forge.config.js` turns off the `RunAsNode` fuse.
+
+---
+
+## Phases
+
+The whole feature is one branch, `feat/knowledge-base`, and one PR at the end, with commits that follow
+the phases. There is no test suite, so "done" means checked in the running app.
+
+### Phase 0 — Prove the risky parts
+
+Throwaway code, except for the prompts.
+
+- [x] Write the Strolling article from the sample video with three models, from a script. Only this
+      script reads a key from `.env`; the app won't
+- [ ] Fix what the first run got wrong: facts from the description linked to a video time, points that
+      bundle several facts, missing other names, and garbled numbers guessed at instead of flagged.
+      Rerun, including one model extracting and another writing
+- [ ] Add a second video on the same topic and rewrite, to test combining sources
+- [ ] Run the downloaded yt-dlp from a **packaged** Bass Hub (`npm run package`)
+- [ ] Play the sample video inline from 5:59 in the packaged Mac app and on a real iPad
+- [ ] Confirm FTS5 works on the iPad
+
+**Done when:** you've read the Strolling article and think it's worth having (yes, 2026-12-16), and
+the other checks above have an answer.
+
+### Phase 1 — Foundations
+
+- [ ] **First, once:** if the iPad has newer gear or trips than the Mac, export a snapshot from it and
+      restore it on the Mac. The Mac is the system of record from then on
+- [ ] The knowledge base tables
+- [ ] The restore dialog on the Mac, showing what each side has
+- [ ] Update the docs that say the iPad is authoritative
+- [x] The AI layer with both providers, and key storage on the Mac
+- [x] The AI card in Settings: both keys with connection tests, and the three model settings
+- [ ] Confirm it with your real keys. So far it has only run against a local stand-in, and against the
+      real providers with fake keys
+
+**Done when:** gear, trips and links work as before, a snapshot made before this change still restores
+on the Mac and imports on the iPad, both connection tests pass, and changing a model in the packaged
+app takes effect without a rebuild or restart.
+
+### Phase 2 — First usable version (Mac)
+
+- [ ] yt-dlp install and update
+- [ ] Import one video: paste URL, progress, confirm topics, article
+- [ ] Topic list with search and tag filter
+- [ ] Article screen: citations that play the video from that moment, source list
+- [ ] Update button with "new sources" count, and restore of the previous version
+- [ ] Clear errors for: no captions, private or removed video, already imported, no API key
+
+**Done when:** you can import the Strolling video and a second one, and get one combined article.
+
+### Phase 3 — Reading on the iPad
+
+- [ ] Topic list and article screens, read-only, with an empty state that explains how to import
+- [ ] Topic count in the import dialog
+
+Moving the data needs nothing new, because it's part of the normal snapshot.
+
+**Done when:** a snapshot exported from the Mac brings its articles to a real iPad, and they open in
+airplane mode.
+
+### Phase 4 — Bulk import and web articles
+
+- [ ] Playlist and channel picker: thumbnails, lengths, search, "already imported" marks
+- [ ] An import queue that runs one at a time, survives a restart and can be cancelled
+- [ ] Review suggested topics for the whole batch on one screen
+- [ ] Web articles by URL. If a post embeds a video, offer to import the video instead (at least one
+      recent Tactical Bassin post appears to match a video of theirs)
+
+**Done when:** you can pick 10 videos from a channel, leave it running, and come back to one review
+screen.
+
+### Phase 5 — Ask AI
+
+- [ ] Chat panel with streaming answers and the same citations, on both devices
+- [ ] Find relevant points and articles with full-text search. No vector database unless this
+      proves too weak
+- [ ] Include your gear list, so "What do I own that works for strolling?" works
+- [ ] Key storage on the iPad, with the key fields and Ask AI Model in its Settings
+- [ ] Say when an answer is general knowledge and not from your library
+
+Streaming on the iPad needs care: `CapacitorHttp` replaces `fetch`, and may return a reply only once
+it's complete. Capacitor keeps the original as `CapacitorWebFetch`, which should stream if the
+provider allows browser requests. If not, show the whole answer at once.
+
+---
+
+## Risks
+
+| Risk | Plan |
+|---|---|
+| **Articles read like generic AI summaries** | Phase 0 tests this first. Points keep specifics such as sizes, weights, depths and colors |
+| **YouTube won't play inside the app** (error 153). It requires a web address as the referrer, and neither packaged app has one | Phase 0. On the Mac, try setting the referrer or serving the player from a local address. On the iPad, a small hosted player page. Fallback on both: open YouTube at the timestamp |
+| **YouTube changes break imports** | Update button. Everything already imported keeps working, because the text is stored |
+| **YouTube's terms** may not allow tools like yt-dlp | Personal use, captions only, no video downloads, one import at a time |
+| **Large imports cost more than expected** | Show tokens and cost per import. Confirm before a batch |
+| **Near-duplicate topics** ("Strolling", "Moping") | Suggestions prefer existing topics and their other names. Topics can be merged |
+| **Restoring an iPad snapshot on the Mac loses newer articles** | The restore dialog shows both sides' counts. The Mac also keeps its last 5 launch backups |
+| **Captions miss what's only shown on screen**, such as rod movement | Accepted. The timestamp link is one tap away |
+
+---
+
+## Not planned
+
+- Importing on the iPad, or running the Mac as a server for it
+- Your own notes on topics. Trips already have a notes field
+- Merging iPad and Mac changes
+- Saving video clips or still frames
+- Transcribing videos that have no captions
+- Checking channels for new videos automatically
+
+## Open questions
+
+1. **Will you still enter things on the iPad?** With the Mac as the system of record, gear or trips
+   entered on the iPad are lost at its next import, unless they're sent to the Mac first. Sending them
+   is only safe if nothing has changed on the Mac since the iPad's last import. If you log trips at
+   the lake, the fix is to let the Mac take only gear, trips and links from an iPad snapshot and keep
+   its own knowledge base. Decide before Phase 3.
+2. **Should Ask AI conversations be saved?** If so, they'd stay on the device where they happened.
+   Decide before Phase 5.
