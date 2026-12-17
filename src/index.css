@@ -2311,6 +2311,92 @@ textarea,
   margin-top: 10px;
 }
 
+/* AI keys and models (Settings → AI) */
+.ai-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--hairline);
+}
+
+.ai-row label {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+.ai-controls {
+  display: flex;
+  gap: 12px;
+}
+
+.ai-controls .settings-input {
+  min-width: 0;
+}
+
+.ai-controls button {
+  flex-shrink: 0;
+}
+
+.model-picker {
+  position: relative;
+  flex-grow: 1;
+  min-width: 0;
+}
+
+.model-picker .settings-input {
+  width: 100%;
+  height: 100%;
+}
+
+.model-options {
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  max-height: 280px;
+  overflow-y: auto;
+  list-style: none;
+  background: var(--panel-bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px var(--shadow);
+}
+
+.model-options li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 15px;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.model-options li:hover,
+.model-options li[aria-selected="true"] {
+  background: rgba(var(--accent-rgb), 0.14);
+}
+
+.model-options small {
+  color: var(--text-dim);
+  overflow-wrap: anywhere;
+}
+
+.ai-controls button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.ai-status.ok {
+  color: var(--accent);
+}
+
+.ai-status.failed {
+  color: var(--danger);
+}
+
 /* Gear image backfill outcome (Settings → Gear Images) */
 .backfill-result {
   display: flex;

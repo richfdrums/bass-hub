@@ -2,6 +2,8 @@
 // Electron's preload implements it over IPC, the iPad implements it
 // in-process (src/ios/main.jsx). Keep in sync with the ipcMain handlers.
 
+import type { AiApi } from './ai';
+
 export interface RunResult {
   changes: number;
   lastInsertRowid: number;
@@ -149,4 +151,4 @@ export interface DesktopApi {
   importDatabase(): Promise<FileResult>;
 }
 
-export type Api = CoreApi & DesktopApi & Partial<SnapshotApi>;
+export type Api = CoreApi & DesktopApi & Partial<SnapshotApi> & Partial<AiApi>;

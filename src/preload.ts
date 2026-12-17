@@ -29,6 +29,13 @@ const api: Api = {
   importDatabase: () => ipcRenderer.invoke('import-database'),
   getSetting: (key) => ipcRenderer.invoke('get-setting', key),
   updateSetting: (key, value) => ipcRenderer.invoke('update-setting', key, value),
+
+  getAiKeyStatus: () => ipcRenderer.invoke('get-ai-key-status'),
+  saveAiKey: (provider, key) => ipcRenderer.invoke('save-ai-key', provider, key),
+  deleteAiKey: (provider) => ipcRenderer.invoke('delete-ai-key', provider),
+  testAiKey: (provider) => ipcRenderer.invoke('test-ai-key', provider),
+  listAiModels: (provider) => ipcRenderer.invoke('list-ai-models', provider),
+  testAiModel: (task) => ipcRenderer.invoke('test-ai-model', task),
 };
 
 contextBridge.exposeInMainWorld('fishingApi', api);

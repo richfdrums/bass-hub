@@ -2,7 +2,9 @@ import { app, BrowserWindow, ipcMain, dialog } from 'electron';
 import path from 'node:path';
 import fs from 'node:fs';
 import started from 'electron-squirrel-startup';
+import { createAi } from './core/ai';
 import { backend, initBackend } from './core/backend';
+import { keychainAiKeys } from './main/platform/aiKeys';
 import { openElectronDb, validateSnapshot } from './main/platform/electronDb';
 import { platform } from './core/platform';
 import dotenv from 'dotenv';
@@ -100,6 +102,15 @@ ipcMain.handle('get-maps-api-key', async () => {
 ipcMain.handle('get-setting', (_event, key) => backend.getSetting(key));
 
 ipcMain.handle('update-setting', (_event, key, value) => backend.updateSetting(key, value));
+
+// AI settings. Calls run here, so a saved key never reaches the page.
+const ai = createAi(keychainAiKeys(`${app.getName()} AI keys`));
+ipcMain.handle('get-ai-key-status', () => ai.getAiKeyStatus());
+ipcMain.handle('save-ai-key', (_event, provider, key) => ai.saveAiKey(provider, key));
+ipcMain.handle('delete-ai-key', (_event, provider) => ai.deleteAiKey(provider));
+ipcMain.handle('test-ai-key', (_event, provider) => ai.testAiKey(provider));
+ipcMain.handle('list-ai-models', (_event, provider) => ai.listAiModels(provider));
+ipcMain.handle('test-ai-model', (_event, task) => ai.testAiModel(task));
 
 // Data Backup & Restore Handlers
 ipcMain.handle('export-database', async (event) => {

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import AiSettings from './AiSettings';
 import Modal from './Modal';
 import { IS_IOS } from '../shared/platform';
 
@@ -224,6 +225,9 @@ const Settings = () => {
                         </div>
                     </div>
                 </section>
+
+                {/* Keys stay on each device, and the iPad has nowhere to keep them yet. */}
+                {!IS_IOS && <AiSettings />}
 
                 <section className="settings-section">
                     <div className="section-header">
