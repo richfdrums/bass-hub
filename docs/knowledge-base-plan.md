@@ -221,7 +221,15 @@ Throwaway code, except for the prompts.
       about 3 s to start, even the second time. The build has only an ad-hoc signature and Gatekeeper
       rejects it, but it runs because a file the app writes itself gets no quarantine flag. So
       download it with `fetch`, never through Electron's download manager, which adds the flag
-- [ ] Play the sample video inline from 5:59 in the packaged Mac app and on a real iPad
+- [ ] Play the sample video inline from 5:59 in the packaged Mac app and on a real iPad. **Mac done
+      2026-12-17** in a throwaway packaged copy (Electron 39). A `file://` page, like the app's, gets
+      error 153 every time, and so does a page on a custom `basshub://` scheme. Two fixes work: adding
+      a `Referer` header to YouTube requests from the main process (the page stays on `file://`), or
+      serving the player page from `127.0.0.1`, either as the whole page or inside the `file://` page.
+      Each played from 5:59. Without a click, autoplay started only about half the time in every
+      setup; otherwise the player sat ready at 5:59. A synthetic click didn't reach YouTube's frame,
+      so starting it with a real click is still to check. The referrer header is the smallest change.
+      The iPad is still to do
 - [x] Confirm FTS5 works on the iPad. Checked in the iOS 27 simulator, not yet on a real iPad
 
 **Done when:** you've read the Strolling article and think it's worth having (yes, 2026-12-16), and
