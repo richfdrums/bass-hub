@@ -1,6 +1,7 @@
 # Knowledge Base Plan
 
-**Status: Phases 1 and 2 are done. Phase 0's iPad playback check is still open.**
+**Status: Phases 1 and 2 are done. Phase 3 works in the iPad simulator; the check on a real iPad is
+still open.**
 Written 2026-12-16.
 
 **Goal:** a new Knowledge Base area in Bass Hub. Give it YouTube videos and web articles, and AI
@@ -229,7 +230,12 @@ Throwaway code, except for the prompts.
       Each played from 5:59. Without a click, autoplay started only about half the time in every
       setup; otherwise the player sat ready at 5:59. With the referrer header, a real click started it
       at 5:59 with sound and no errors. The referrer header is the smallest change.
-      The iPad is still to do
+      **iPad simulator done 2026-12-17** (iOS 27). The app's page is `capacitor://localhost`, and an
+      iframe there gets error 153. The fix is `YouTubePlayerPlugin.swift`: a native web view laid
+      over the docked player's video area, which loads the YouTube IFrame API page with
+      `loadHTMLString` and a `https://basshub.app/` base URL. Nothing is fetched from that address;
+      it only gives YouTube a web referrer. It played, seeked within a video and switched videos.
+      A real iPad is still to do
 - [x] Confirm FTS5 works on the iPad. Checked in the iOS 27 simulator, not yet on a real iPad
 
 **Done when:** you've read the Strolling article and think it's worth having (yes, 2026-12-16), and
@@ -280,13 +286,26 @@ app takes effect without a rebuild or restart.
 
 ### Phase 3 — Reading on the iPad
 
-- [ ] Topic list and article screens, read-only, with an empty state that explains how to import
-- [ ] Topic count in the import dialog
+- [x] Topic list and article screens, read-only, with an empty state that explains how to import
+- [x] Topic count in the import dialog
+- [x] Inline playback through the native player (see Phase 0). The dock sits at the top of the
+      page; the native view follows it, hides while the sidebar overlay is open, and closes when
+      you leave the article
 
 Moving the data needs nothing new, because it's part of the normal snapshot.
 
 **Done when:** a snapshot exported from the Mac brings its articles to a real iPad, and they open in
 airplane mode.
+
+**Tested (Dec 17, 2026)** in the iPad (A16) simulator, iOS 27, with a snapshot from a scratch Mac copy:
+the import dialog read "16 gear items, 3 trips, 7 quick links and 1 Knowledge Base topic"; the
+topic list, tag filter and search ("keitech" finds Strolling, nonsense shows "Nothing matches.")
+worked; citations played and seeked; the player stayed aligned through the sidebar and rotation;
+closing it left the page where it was; and the Mac still plays in its iframe. Still to do on a real
+iPad: the same checks, plus airplane mode.
+
+Restoring an iPad snapshot on the Mac also replaces the Mac's settings, including the three AI
+model choices. Keys stay in the Keychain, but the models must be picked again in Settings.
 
 ### Phase 4 — Bulk import and web articles
 
@@ -319,7 +338,7 @@ provider allows browser requests. If not, show the whole answer at once.
 | Risk | Plan |
 |---|---|
 | **Articles read like generic AI summaries** | Phase 0 tests this first. Points keep specifics such as sizes, weights, depths and colors |
-| **YouTube won't play inside the app** (error 153). It requires a web address as the referrer, and neither packaged app has one | Phase 0. On the Mac, try setting the referrer or serving the player from a local address. On the iPad, a small hosted player page. Fallback on both: open YouTube at the timestamp |
+| **YouTube won't play inside the app** (error 153). It requires a web address as the referrer, and neither packaged app has one | Solved in the simulator. The Mac adds a `Referer` header in `main.js`; the iPad plays in a native web view whose page has a `https://` base URL (`YouTubePlayerPlugin.swift`). Fallback on both: open YouTube at the timestamp |
 | **YouTube changes break imports** | Update button. Everything already imported keeps working, because the text is stored |
 | **YouTube's terms** may not allow tools like yt-dlp | Personal use, captions only, no video downloads, one import at a time |
 | **Large imports cost more than expected** | Show tokens and cost per import. Confirm before a batch |

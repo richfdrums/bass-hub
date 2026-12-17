@@ -136,11 +136,7 @@ const TopicArticle = ({ topicId, onBack, onOpenSettings }: Props) => {
                 </div>
             )}
 
-            {play && (
-                <div className="kb-player-dock">
-                    <VideoPlayer request={play} onClose={() => setPlay(null)} />
-                </div>
-            )}
+            {play && <VideoPlayer request={play} onClose={() => setPlay(null)} />}
 
             {topic.article ? (
                 <>

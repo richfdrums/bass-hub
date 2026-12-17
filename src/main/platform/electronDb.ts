@@ -83,10 +83,7 @@ export function openElectronDb(dbPath: string): SqlDatabase {
   };
 }
 
-export interface DatabaseSummary extends SnapshotSummary {
-  /** Knowledge base topics. */
-  topics: number;
-}
+export type DatabaseSummary = SnapshotSummary;
 
 const SUMMARY_TABLES: Record<keyof DatabaseSummary, string> = {
   gear: 'gear',

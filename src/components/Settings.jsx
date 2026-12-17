@@ -389,8 +389,12 @@ const Settings = () => {
                         <p className="snapshot-summary">
                             This snapshot contains{' '}
                             <strong>{pendingSnapshot.summary.gear} gear items</strong>,{' '}
-                            <strong>{pendingSnapshot.summary.trips} trips</strong> and{' '}
-                            <strong>{pendingSnapshot.summary.links} quick links</strong>.
+                            <strong>{pendingSnapshot.summary.trips} trips</strong>,{' '}
+                            <strong>{pendingSnapshot.summary.links} quick links</strong> and{' '}
+                            <strong>
+                                {pendingSnapshot.summary.topics ?? 0} Knowledge Base topic
+                                {pendingSnapshot.summary.topics === 1 ? '' : 's'}
+                            </strong>.
                         </p>
                         <p className="snapshot-summary">
                             Importing replaces all of that here. It does not merge, and anything

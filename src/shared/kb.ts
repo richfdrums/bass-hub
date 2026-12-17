@@ -147,3 +147,25 @@ export interface KnowledgeImportApi {
   /** Stops the extraction or writing that is running. */
   kbCancel(): Promise<void>;
 }
+
+/** Where the iPad's native player goes: the video area, in the page's CSS pixels. */
+export interface KbPlayerFrame {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  /** Hidden while something, such as the expanded sidebar, covers its place. */
+  hidden?: boolean;
+}
+
+/**
+ * The iPad plays YouTube in a native view laid over the page, because YouTube
+ * refuses embeds from the app's capacitor:// page (see YouTubePlayerPlugin.swift).
+ * The Mac embeds an iframe instead, so it has none of this.
+ */
+export interface KbNativePlayerApi {
+  /** Plays from `start` seconds: the same video seeks, another one loads. */
+  kbPlayerPlay(options: { videoId: string; start: number } & KbPlayerFrame): Promise<void>;
+  kbPlayerPlace(frame: KbPlayerFrame): Promise<void>;
+  kbPlayerClose(): Promise<void>;
+}

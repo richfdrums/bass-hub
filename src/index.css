@@ -2857,6 +2857,25 @@ textarea,
   background: var(--bg-color);
 }
 
+/* iPad: the video is a native view over the page (YouTubePlayerPlugin.swift),
+   which can't follow a scroll, so the dock stays fixed at the top of the
+   content area and the page is padded to start below it. */
+.kb-player-dock.floating {
+  position: absolute;
+  top: env(safe-area-inset-top);
+  left: 0;
+  right: 0;
+  z-index: 30;
+  margin: 0;
+  /* Room on the right for the theme switch, which sits in this band */
+  padding: 16px 122px 12px 24px;
+  border-bottom: 1px solid var(--border);
+}
+
+[data-platform="ios"] .main-content.kb-docked .scroll-area {
+  padding-top: calc(var(--kb-dock-height, 0px) + 24px);
+}
+
 .kb-player {
   max-width: 620px;
   border: 1px solid var(--border);

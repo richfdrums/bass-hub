@@ -158,6 +158,17 @@ public class SnapshotPlugin: CAPPlugin, CAPBridgedPlugin {
             counts[key] = Int(sqlite3_column_int64(stmt, 0))
         }
 
+        // Snapshots from before the knowledge base have no topics table, so
+        // zero is right for them.
+        var topicsStmt: OpaquePointer?
+        defer { if topicsStmt != nil { sqlite3_finalize(topicsStmt) } }
+        if sqlite3_prepare_v2(handle, "SELECT COUNT(*) FROM kb_topics", -1, &topicsStmt, nil) == SQLITE_OK,
+           sqlite3_step(topicsStmt) == SQLITE_ROW {
+            counts["topics"] = Int(sqlite3_column_int64(topicsStmt, 0))
+        } else {
+            counts["topics"] = 0
+        }
+
         return .success(counts)
     }
 

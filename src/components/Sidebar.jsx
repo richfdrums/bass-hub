@@ -34,8 +34,6 @@ const TABS = [
     {
         id: 'knowledge',
         label: 'Knowledge Base',
-        // Reading on the iPad comes in Phase 3 of docs/knowledge-base-plan.md.
-        desktopOnly: true,
         icon: (
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <path d="M4 19.5A2.5 2.5 0 016.5 17H20M4 19.5A2.5 2.5 0 006.5 22H20V2H6.5A2.5 2.5 0 004 4.5v15z" />

@@ -10,6 +10,7 @@ import { backend, initBackend } from '../core/backend';
 import { setLocalImageResolver } from '../components/GearImage.jsx';
 import { openIosDb } from './platform/iosDb';
 import { snapshots } from './platform/snapshots';
+import { YouTubePlayer } from './platform/plugins';
 import type { Api } from '../shared/api';
 
 const DB_NAME = 'fishing_hub_v6.db';
@@ -37,6 +38,12 @@ function installApi(path: string): void {
     // vite.ios.config.mjs); Settings still edits the DB copy, which is read
     // first on the next launch.
     getMapsApiKey: async () => (await backend.getSetting('google_maps_api_key')) || __MAPS_KEY__,
+
+    // YouTube refuses embeds from this app's capacitor:// page, so videos play
+    // in a native view over it (YouTubePlayerPlugin.swift).
+    kbPlayerPlay: (options) => YouTubePlayer.play(options),
+    kbPlayerPlace: (frame) => YouTubePlayer.place(frame),
+    kbPlayerClose: () => YouTubePlayer.close(),
 
     // Desktop-only until the photo-library override (P2).
     saveImage: async () => null,
