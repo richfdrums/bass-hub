@@ -7,7 +7,8 @@
 //
 // A model written as extract+write uses one model for each step, such as
 // deepseek/deepseek-v4.1-flash+anthropic/claude-opus-5.5. Each extraction runs
-// once per run, however many entries share it.
+// once per run, however many entries share it. --reuse DIR loads the points
+// an earlier run saved in DIR instead of extracting them again.
 //
 // Needs OPENROUTER_API_KEY in .env, and yt-dlp: $YTDLP, then PATH, then Stem
 // Studio's copy. Results go to scripts/kb-spike/out/ (git-ignored).
@@ -40,6 +41,7 @@ const { values: opts, positionals } = parseArgs({
         + 'deepseek/deepseek-v4.1-flash+anthropic/claude-opus-5.5',
     },
     'dry-run': { type: 'boolean', default: false },
+    reuse: { type: 'string' },
   },
 });
 const models = opts.models.split(',').map((m) => m.trim()).filter(Boolean);
@@ -258,6 +260,13 @@ const fileName = (model) => model.replace(/[^\w.+-]+/g, '_');
 /** Extracts points from every video with one model. */
 async function extractAll(model, videos, dir) {
   const name = fileName(model);
+  const saved = opts.reuse && path.resolve(opts.reuse, `${name}.points.json`);
+  if (saved && existsSync(saved)) {
+    const { extracts, points } = JSON.parse(readFileSync(saved, 'utf8'));
+    writeFileSync(path.join(dir, `${name}.points.json`), JSON.stringify({ extracts, points }, null, 2));
+    console.log(`  ${model}: ${points.length} points reused from ${opts.reuse}`);
+    return { calls: [], points, extracts };
+  }
   const calls = [];
   const points = [];
   const extracts = [];

@@ -204,7 +204,11 @@ Throwaway code, except for the prompts.
       that Sonnet still bundles a few facts. Extraction replies need room: DeepSeek needed more than
       24,000 tokens once, and two of its four runs failed (out of room, connection dropped), so the
       app must retry and save what it has
-- [ ] Add a second video on the same topic and rewrite, to test combining sources
+- [x] Add a second video on the same topic and rewrite, to test combining sources. With TacticalBassin's
+      2022 Damiki rig video, all four articles split the summer cast-and-shake from the cold-water vertical
+      hover. Opus, writing from either set of points, labels each by video and year; DeepSeek's writing
+      puts "more time near the bottom" next to "keep it above the fish" without saying why. Still
+      untested: two different creators who disagree
 - [ ] Run the downloaded yt-dlp from a **packaged** Bass Hub (`npm run package`)
 - [ ] Play the sample video inline from 5:59 in the packaged Mac app and on a real iPad
 - [x] Confirm FTS5 works on the iPad. Checked in the iOS 27 simulator, not yet on a real iPad
