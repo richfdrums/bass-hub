@@ -1,6 +1,6 @@
 # Knowledge Base Plan
 
-**Status: Phase 1 is built, apart from the one-time iPad handover. Phase 0 still has open checks.**
+**Status: Phases 1 and 2 are done. Phase 0's iPad playback check is still open.**
 Written 2026-12-16.
 
 **Goal:** a new Knowledge Base area in Bass Hub. Give it YouTube videos and web articles, and AI
@@ -237,8 +237,8 @@ the other checks above have an answer.
 
 ### Phase 1 — Foundations
 
-- [ ] **First, once:** if the iPad has newer gear or trips than the Mac, export a snapshot from it and
-      restore it on the Mac. The Mac is the system of record from then on
+- [x] **First, once:** if the iPad has newer gear or trips than the Mac, export a snapshot from it and
+      restore it on the Mac. The Mac is the system of record from then on. Done 2026-12-17
 - [x] The knowledge base tables
 - [x] The restore dialog on the Mac, showing what each side has. A restore now reopens the database in
       place: restarting the app, as it did before, left a dead window
