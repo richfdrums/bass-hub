@@ -124,6 +124,12 @@ export async function initSchema(): Promise<void> {
   await ensureColumn('trips', 'links', 'TEXT');
   await ensureColumn('trips', 'map_query', 'TEXT');
   await ensureColumn('quick_links', 'category', "TEXT DEFAULT 'Other'");
+  // Knowledge base columns added after its tables first shipped.
+  await ensureColumn('kb_sources', 'extraction', 'TEXT');
+  await ensureColumn('kb_sources', 'usage', 'TEXT');
+  await ensureColumn('kb_points', 'unsure', 'TEXT');
+  await ensureColumn('kb_topics', 'article_usage', 'TEXT');
+  await ensureColumn('kb_topics', 'previous_article_usage', 'TEXT');
 
   await platform().db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
 }

@@ -1,0 +1,400 @@
+// Reads and writes the knowledge base tables (created in ./db.ts).
+
+import { platform } from '../platform';
+import type { KbPoint, KbSource, KbSourceStatus, KbTopic, KbTopicSummary, KbUsage } from '../../shared/kb';
+import type { CaptionWord } from './captions';
+
+const db = () => platform().db;
+
+/** Parses a JSON column, treating anything unreadable as missing. */
+function json<T>(value: string | null | undefined, fallback: T): T {
+  if (!value) return fallback;
+  try {
+    return JSON.parse(value) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+// ---------------------------------------------------------------- Sources
+
+/** What the Mac fetched for a video, before any AI step. */
+export interface NewVideo {
+  url: string;
+  youtubeId: string;
+  title: string;
+  creator: string | null;
+  publishedAt: string | null;
+  durationS: number | null;
+  description: string;
+  chapters: { start: number; title: string }[];
+  tags: string[];
+  words: CaptionWord[];
+}
+
+/** A source with everything the extract step needs. */
+export interface StoredVideo extends NewVideo {
+  id: number;
+  status: KbSourceStatus;
+}
+
+/** The last extraction's suggestions, kept until you confirm the topics. */
+export interface SavedExtraction {
+  topics: { name: string; aliases: string[] }[];
+  tags: string[];
+  corrections: { heard: string; meant: string }[];
+}
+
+interface SourceRow {
+  id: number;
+  type: 'youtube' | 'article';
+  url: string;
+  youtube_id: string | null;
+  title: string | null;
+  creator: string | null;
+  published_at: string | null;
+  duration_s: number | null;
+  description: string | null;
+  chapters: string | null;
+  tags: string | null;
+  content: string | null;
+  status: KbSourceStatus;
+  extraction: string | null;
+  usage: string | null;
+  created_at: string;
+  point_count?: number;
+}
+
+const toSource = (row: SourceRow): KbSource => ({
+  id: row.id,
+  type: row.type,
+  url: row.url,
+  youtubeId: row.youtube_id,
+  title: row.title || row.url,
+  creator: row.creator,
+  publishedAt: row.published_at,
+  durationS: row.duration_s,
+  description: row.description,
+  status: row.status,
+  createdAt: row.created_at,
+  pointCount: row.point_count ?? 0,
+  usage: json<KbUsage | null>(row.usage, null),
+});
+
+export const sources = {
+  byYoutubeId: (youtubeId: string) =>
+    db().get<SourceRow>('SELECT * FROM kb_sources WHERE youtube_id = ?', [youtubeId]).then((r) => r && toSource(r)),
+
+  async addVideo(video: NewVideo): Promise<number> {
+    const result = await db().run(
+      `INSERT INTO kb_sources (type, url, youtube_id, title, creator, published_at, duration_s,
+         description, chapters, tags, content, status)
+       VALUES ('youtube', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'fetched')`,
+      [
+        video.url, video.youtubeId, video.title, video.creator, video.publishedAt, video.durationS,
+        video.description, JSON.stringify(video.chapters), JSON.stringify(video.tags),
+        JSON.stringify({ words: video.words }),
+      ]
+    );
+    return result.lastInsertRowid;
+  },
+
+  async video(id: number): Promise<StoredVideo | null> {
+    const row = await db().get<SourceRow>('SELECT * FROM kb_sources WHERE id = ?', [id]);
+    if (!row || row.type !== 'youtube' || !row.youtube_id) return null;
+    return {
+      id: row.id,
+      status: row.status,
+      url: row.url,
+      youtubeId: row.youtube_id,
+      title: row.title || row.url,
+      creator: row.creator,
+      publishedAt: row.published_at,
+      durationS: row.duration_s,
+      description: row.description ?? '',
+      chapters: json(row.chapters, []),
+      tags: json(row.tags, []),
+      words: json<{ words: CaptionWord[] }>(row.content, { words: [] }).words,
+    };
+  },
+
+  async extraction(id: number): Promise<{ saved: SavedExtraction; usage: KbUsage | null } | null> {
+    const row = await db().get<SourceRow>('SELECT extraction, usage FROM kb_sources WHERE id = ?', [id]);
+    const saved = json<SavedExtraction | null>(row?.extraction, null);
+    return saved && { saved, usage: json<KbUsage | null>(row?.usage, null) };
+  },
+
+  /** Topic names this source already feeds. */
+  topicNames: (id: number) =>
+    db()
+      .all<{ name: string }>(
+        `SELECT DISTINCT t.name FROM kb_topics t
+         JOIN kb_topic_points tp ON tp.topic_id = t.id
+         JOIN kb_points p ON p.id = tp.point_id
+         WHERE p.source_id = ? ORDER BY t.name`,
+        [id]
+      )
+      .then((rows) => rows.map((r) => r.name)),
+};
+
+// ----------------------------------------------------------------- Points
+
+export interface NewPoint {
+  startS: number | null;
+  type: string;
+  text: string;
+  quote: string;
+  verified: boolean;
+  unsure: string | null;
+}
+
+interface PointRow {
+  id: number;
+  source_id: number;
+  start_s: number | null;
+  type: string | null;
+  text: string;
+  quote: string | null;
+  verified: number;
+  unsure: string | null;
+}
+
+const toPoint = (row: PointRow): KbPoint => ({
+  id: row.id,
+  sourceId: row.source_id,
+  startS: row.start_s,
+  type: row.type ?? 'tip',
+  text: row.text,
+  quote: row.quote,
+  verified: row.verified === 1,
+  unsure: row.unsure,
+});
+
+/**
+ * Replaces a source's points with a new extraction, all at once. The old
+ * points' topic links go with them, so the topics show the source as new.
+ */
+export async function saveExtraction(
+  sourceId: number,
+  points: NewPoint[],
+  extraction: SavedExtraction,
+  usage: KbUsage,
+  model: string
+): Promise<void> {
+  await db().transaction(async () => {
+    await db().run('DELETE FROM kb_topic_points WHERE point_id IN (SELECT id FROM kb_points WHERE source_id = ?)', [sourceId]);
+    await db().run('DELETE FROM kb_points WHERE source_id = ?', [sourceId]);
+    for (const p of points) {
+      await db().run(
+        `INSERT INTO kb_points (source_id, start_s, type, text, quote, verified, unsure, model)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        [sourceId, p.startS, p.type, p.text, p.quote, p.verified ? 1 : 0, p.unsure, model]
+      );
+    }
+    await db().run(
+      `UPDATE kb_sources SET status = 'extracted', extraction = ?, usage = ?, error = NULL WHERE id = ?`,
+      [JSON.stringify(extraction), JSON.stringify(usage), sourceId]
+    );
+  });
+}
+
+export const pointCounts = (sourceId: number) =>
+  db().get<{ total: number; verified: number }>(
+    'SELECT COUNT(*) AS total, COALESCE(SUM(verified), 0) AS verified FROM kb_points WHERE source_id = ?',
+    [sourceId]
+  ).then((r) => r ?? { total: 0, verified: 0 });
+
+// ----------------------------------------------------------------- Topics
+
+interface TopicRow {
+  id: number;
+  name: string;
+  aliases: string | null;
+  article: string | null;
+  article_model: string | null;
+  article_at: string | null;
+  article_usage: string | null;
+  previous_article: string | null;
+  previous_article_model: string | null;
+  previous_article_at: string | null;
+  source_count: number;
+  new_source_count: number;
+}
+
+/** Distinct sources per topic, and those added since the article was written. */
+const TOPIC_COUNTS = `
+  (SELECT COUNT(DISTINCT p.source_id) FROM kb_topic_points tp JOIN kb_points p ON p.id = tp.point_id
+   WHERE tp.topic_id = t.id) AS source_count,
+  (SELECT COUNT(DISTINCT p.source_id) FROM kb_topic_points tp JOIN kb_points p ON p.id = tp.point_id
+   WHERE tp.topic_id = t.id AND (t.article_at IS NULL OR tp.added_at > t.article_at)) AS new_source_count`;
+
+async function tagsByTopic(): Promise<Map<number, string[]>> {
+  const rows = await db().all<{ topic_id: number; tag: string }>('SELECT topic_id, tag FROM kb_topic_tags ORDER BY tag');
+  const map = new Map<number, string[]>();
+  for (const { topic_id, tag } of rows) map.set(topic_id, [...(map.get(topic_id) ?? []), tag]);
+  return map;
+}
+
+const toSummary = (row: TopicRow, tags: string[]): KbTopicSummary => ({
+  id: row.id,
+  name: row.name,
+  aliases: json(row.aliases, []),
+  tags,
+  sourceCount: row.source_count,
+  newSourceCount: row.article ? row.new_source_count : 0,
+  hasArticle: Boolean(row.article),
+  articleAt: row.article_at,
+});
+
+export const topics = {
+  async list(): Promise<KbTopicSummary[]> {
+    const rows = await db().all<TopicRow>(`SELECT t.*, ${TOPIC_COUNTS} FROM kb_topics t ORDER BY t.name`);
+    const tags = await tagsByTopic();
+    return rows.map((r) => toSummary(r, tags.get(r.id) ?? []));
+  },
+
+  /** Names and other names, to steer suggestions toward existing topics. */
+  names: () =>
+    db()
+      .all<{ id: number; name: string; aliases: string | null }>('SELECT id, name, aliases FROM kb_topics ORDER BY name')
+      .then((rows) => rows.map((r) => ({ id: r.id, name: r.name, aliases: json<string[]>(r.aliases, []) }))),
+
+  async get(id: number): Promise<KbTopic | null> {
+    const row = await db().get<TopicRow>(`SELECT t.*, ${TOPIC_COUNTS} FROM kb_topics t WHERE t.id = ?`, [id]);
+    if (!row) return null;
+    const tags = (await tagsByTopic()).get(id) ?? [];
+    const points = await db().all<PointRow>(
+      `SELECT p.* FROM kb_points p JOIN kb_topic_points tp ON tp.point_id = p.id
+       WHERE tp.topic_id = ? ORDER BY p.source_id, p.id`,
+      [id]
+    );
+    const sourceRows = await db().all<SourceRow>(
+      `SELECT s.*, (SELECT COUNT(*) FROM kb_points WHERE source_id = s.id) AS point_count
+       FROM kb_sources s WHERE s.id IN (
+         SELECT p.source_id FROM kb_points p JOIN kb_topic_points tp ON tp.point_id = p.id WHERE tp.topic_id = ?)
+       ORDER BY s.published_at, s.id`,
+      [id]
+    );
+    return {
+      ...toSummary(row, tags),
+      article: row.article,
+      articleModel: row.article_model,
+      articleUsage: json<KbUsage | null>(row.article_usage, null),
+      hasPrevious: Boolean(row.previous_article),
+      previousArticleAt: row.previous_article_at,
+      previousArticleModel: row.previous_article_model,
+      sources: sourceRows.map(toSource),
+      points: points.map(toPoint),
+    };
+  },
+
+  /**
+   * Adds all of a source's points to a topic, creating it if needed, and
+   * merges in other names and tags. Returns the topic's ID.
+   */
+  async addSource(sourceId: number, name: string, aliases: string[], tags: string[]): Promise<number> {
+    const existing = await db().get<{ id: number; name: string; aliases: string | null }>(
+      'SELECT id, name, aliases FROM kb_topics WHERE name = ?',
+      [name]
+    );
+    let id: number;
+    if (existing) {
+      id = existing.id;
+      const merged = mergeNames(json<string[]>(existing.aliases, []), aliases, existing.name);
+      await db().run('UPDATE kb_topics SET aliases = ? WHERE id = ?', [JSON.stringify(merged), id]);
+    } else {
+      const result = await db().run('INSERT INTO kb_topics (name, aliases) VALUES (?, ?)', [
+        name,
+        JSON.stringify(mergeNames([], aliases, name)),
+      ]);
+      id = result.lastInsertRowid;
+    }
+    await db().run(
+      'INSERT OR IGNORE INTO kb_topic_points (topic_id, point_id) SELECT ?, id FROM kb_points WHERE source_id = ?',
+      [id, sourceId]
+    );
+    for (const tag of new Set(tags.map(tagForm).filter(Boolean))) {
+      await db().run('INSERT OR IGNORE INTO kb_topic_tags (topic_id, tag) VALUES (?, ?)', [id, tag]);
+    }
+    return id;
+  },
+
+  markSourceDone: (sourceId: number) => db().run("UPDATE kb_sources SET status = 'done' WHERE id = ?", [sourceId]),
+
+  /** Saves a new article and keeps the one it replaces. */
+  saveArticle: (id: number, article: string, usage: KbUsage) =>
+    db().run(
+      `UPDATE kb_topics SET
+         previous_article = article, previous_article_model = article_model,
+         previous_article_at = article_at, previous_article_usage = article_usage,
+         article = ?, article_model = ?, article_at = CURRENT_TIMESTAMP, article_usage = ?
+       WHERE id = ?`,
+      [article, usage.model, JSON.stringify(usage), id]
+    ),
+
+  /** Swaps the article with the previous one, so a restore can be undone the same way. */
+  restorePrevious: (id: number) =>
+    db().run(
+      `UPDATE kb_topics SET
+         article = previous_article, article_model = previous_article_model,
+         article_at = previous_article_at, article_usage = previous_article_usage,
+         previous_article = article, previous_article_model = article_model,
+         previous_article_at = article_at, previous_article_usage = article_usage
+       WHERE id = ? AND previous_article IS NOT NULL`,
+      [id]
+    ),
+};
+
+/** Adds new names to a list, skipping repeats and the topic's own name, ignoring case. */
+/** One spelling per tag: "Damiki-Rig" and "damiki rig" are the same tag. */
+export const tagForm = (tag: string): string => tag.toLowerCase().replace(/[-_\s]+/g, ' ').trim();
+
+export function mergeNames(current: string[], added: string[], own: string): string[] {
+  const seen = new Set([own.trim().toLowerCase()]);
+  const out: string[] = [];
+  for (const name of [...current, ...added]) {
+    const clean = name.trim();
+    if (clean && !seen.has(clean.toLowerCase())) {
+      seen.add(clean.toLowerCase());
+      out.push(clean);
+    }
+  }
+  return out;
+}
+
+// ----------------------------------------------------------------- Search
+
+/**
+ * Topic IDs whose name, other names, article or points match every word,
+ * best match first. Words match as prefixes, so "strol" finds Strolling.
+ */
+export async function search(query: string): Promise<number[]> {
+  const words = query.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+  if (!words.length) return [];
+  const match = words.map((w) => `"${w}"*`).join(' ');
+  const rows = await db().all<{ rowid: number }>(
+    'SELECT rowid FROM kb_search WHERE kb_search MATCH ? ORDER BY rank LIMIT 500',
+    [match]
+  );
+  const pointIds = rows.filter((r) => r.rowid % 2 === 0).map((r) => r.rowid / 2);
+  const topicOf = new Map<number, number[]>();
+  if (pointIds.length) {
+    const links = await db().all<{ point_id: number; topic_id: number }>(
+      `SELECT point_id, topic_id FROM kb_topic_points WHERE point_id IN (${pointIds.map(() => '?').join(',')})`,
+      pointIds
+    );
+    for (const { point_id, topic_id } of links) topicOf.set(point_id, [...(topicOf.get(point_id) ?? []), topic_id]);
+  }
+  const ordered = new Set<number>();
+  for (const { rowid } of rows) {
+    if (rowid % 2 === 1) ordered.add((rowid - 1) / 2);
+    else for (const id of topicOf.get(rowid / 2) ?? []) ordered.add(id);
+  }
+  return [...ordered];
+}
+
+/** Brands in the gear catalog, to help fix names the captions garble. */
+export const gearBrands = () =>
+  db()
+    .all<{ brand: string }>("SELECT DISTINCT brand FROM gear WHERE brand IS NOT NULL AND TRIM(brand) <> '' ORDER BY brand")
+    .then((rows) => rows.map((r) => r.brand.trim()));

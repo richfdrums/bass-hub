@@ -43,7 +43,15 @@ export interface AiKeyStore {
 }
 
 /** A failure whose message is ready to show to the user. */
-export class AiError extends Error {}
+export class AiError extends Error {
+  /** A dropped connection or a stalled host, where trying again may work. */
+  readonly retryable: boolean;
+
+  constructor(message: string, options: { retryable?: boolean } = {}) {
+    super(message);
+    this.retryable = options.retryable ?? false;
+  }
+}
 
 /** Turns a failed HTTP status into something the user can act on. */
 export function httpError(provider: string, status: number, detail: string): AiError {
@@ -54,7 +62,7 @@ export function httpError(provider: string, status: number, detail: string): AiE
 }
 
 export const unreachable = (provider: string): AiError =>
-  new AiError(`Couldn't reach ${provider}. Check your internet connection.`);
+  new AiError(`Couldn't reach ${provider}. Check your internet connection.`, { retryable: true });
 
 export const cutOff = (): AiError =>
   new AiError('The reply was cut off because it reached the length limit.');

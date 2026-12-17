@@ -253,14 +253,30 @@ app takes effect without a rebuild or restart.
 
 ### Phase 2 — First usable version (Mac)
 
-- [ ] yt-dlp install and update
-- [ ] Import one video: paste URL, progress, confirm topics, article
-- [ ] Topic list with search and tag filter
-- [ ] Article screen: citations that play the video from that moment, source list
-- [ ] Update button with "new sources" count, and restore of the previous version
-- [ ] Clear errors for: no captions, private or removed video, already imported, no API key
+- [x] yt-dlp install and update
+- [x] Import one video: paste URL, progress, confirm topics, article
+- [x] Topic list with search and tag filter
+- [x] Article screen: citations that play the video from that moment, source list
+- [x] Update button with "new sources" count, and restore of the previous version
+- [x] Clear errors for: no captions, private or removed video, already imported, no API key
 
 **Done when:** you can import the Strolling video and a second one, and get one combined article.
+
+**Tested (Dec 17, 2026)** in a dev copy with its own data folder, DeepSeek V4.1 Flash for both jobs:
+
+- The Strolling video: 76 facts, one topic confirmed, article written. $0.016 in all.
+- The cold-water Damiki rig video matched the existing Strolling topic through its "damiki rig" alias.
+  Saved without a rewrite, the topic showed "1 new"; Update wrote one article citing both videos
+  throughout, with no mention of the videos or the angler in the text. $0.012 to read, $0.014 to write.
+- A citation plays in the player docked at the top; one from the same video seeks without reloading,
+  one from the other video switches to it.
+- Restore previous swaps both ways. Cancel during a rewrite keeps the article. Search and the tag
+  filter work.
+- Errors seen: not a YouTube link, unavailable video, already imported. No captions, a missing key and
+  a missing model are handled in code but were not hit in the test.
+- Found and fixed while testing: YouTube's "This video is unavailable" fell through to the generic
+  message; tags came in two spellings ("damiki-rig", "damiki rig"), now stored in one; topic names like
+  "Strolling for bass", now plain names; the docked player was too tall on a laptop screen.
 
 ### Phase 3 — Reading on the iPad
 

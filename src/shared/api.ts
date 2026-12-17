@@ -3,6 +3,7 @@
 // in-process (src/ios/main.jsx). Keep in sync with the ipcMain handlers.
 
 import type { AiApi } from './ai';
+import type { KnowledgeApi, KnowledgeImportApi } from './kb';
 
 export interface RunResult {
   changes: number;
@@ -89,7 +90,7 @@ export interface FileResult {
 }
 
 /** Database work shared by both shells. */
-export interface CoreApi {
+export interface CoreApi extends KnowledgeApi {
   getGear(): Promise<GearItem[]>;
   addGear(gear: Partial<GearItem>): Promise<RunResult>;
   updateGear(id: number, gear: Partial<GearItem>): Promise<RunResult>;
@@ -151,4 +152,4 @@ export interface DesktopApi {
   importDatabase(): Promise<FileResult>;
 }
 
-export type Api = CoreApi & DesktopApi & Partial<SnapshotApi> & Partial<AiApi>;
+export type Api = CoreApi & DesktopApi & Partial<SnapshotApi> & Partial<AiApi> & Partial<KnowledgeImportApi>;

@@ -1,0 +1,209 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import type { KbPoint, KbSource, KbTopic } from '../../shared/kb';
+import ArticleBody from './ArticleBody';
+import VideoPlayer, { type PlayRequest } from './VideoPlayer';
+import { day, dollars, elapsed, importApi, length, modelName, published, usageLine } from './format';
+
+interface Props {
+    topicId: number;
+    onBack: () => void;
+    onOpenSettings: () => void;
+}
+
+type Busy = { label: string; started: number } | null;
+
+const TopicArticle = ({ topicId, onBack, onOpenSettings }: Props) => {
+    const [topic, setTopic] = useState<KbTopic | null | undefined>(undefined);
+    const [play, setPlay] = useState<PlayRequest | null>(null);
+    const [busy, setBusy] = useState<Busy>(null);
+    const [now, setNow] = useState(Date.now());
+    const [message, setMessage] = useState<{ ok: boolean; text: string; settings?: boolean } | null>(null);
+    const [openSource, setOpenSource] = useState<number | null>(null);
+    const sourcesRef = useRef<HTMLElement>(null);
+    const api = importApi();
+
+    const load = useCallback(async () => {
+        try {
+            setTopic(await window.fishingApi.kbGetTopic(topicId));
+        } catch (err) {
+            console.error('Failed to load topic:', err);
+            setTopic(null);
+        }
+    }, [topicId]);
+
+    useEffect(() => {
+        load();
+    }, [load]);
+
+    useEffect(() => {
+        if (!busy) return;
+        const timer = setInterval(() => setNow(Date.now()), 1000);
+        return () => clearInterval(timer);
+    }, [busy]);
+
+    const onCite = useCallback((point: KbPoint, source: KbSource) => {
+        if (point.startS === null || !source.youtubeId) {
+            // From the description: show it in the source list.
+            setOpenSource(source.id);
+            sourcesRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            return;
+        }
+        setPlay({ videoId: source.youtubeId, start: point.startS, title: source.title, nonce: Date.now() });
+    }, []);
+
+    const write = async () => {
+        if (!api || !topic) return;
+        setMessage(null);
+        setBusy({ label: topic.hasArticle ? 'Rewriting the article' : 'Writing the article', started: Date.now() });
+        const result = await api.kbWriteTopic(topic.id);
+        setBusy(null);
+        if (result.ok) {
+            const dropped = result.value.droppedCitations;
+            setMessage({
+                ok: true,
+                text: `Done. ${usageLine(result.value.usage)}${dropped ? `. Removed ${dropped} citation${dropped === 1 ? '' : 's'} to points that don't exist.` : ''}`,
+            });
+            await load();
+        } else if (result.code !== 'cancelled') {
+            setMessage({ ok: false, text: result.message, settings: result.code === 'no-key' || result.code === 'no-model' });
+        }
+    };
+
+    const restore = async () => {
+        if (!api || !topic) return;
+        if (!window.confirm('Swap this article for the version it replaced? You can swap back the same way.')) return;
+        const result = await api.kbRestorePrevious(topic.id);
+        setMessage(result.ok ? { ok: true, text: 'Restored the previous version.' } : { ok: false, text: result.message });
+        if (result.ok) await load();
+    };
+
+    if (topic === undefined) return <div className="kb-view" />;
+    if (topic === null) {
+        return (
+            <div className="kb-view">
+                <button className="kb-back" onClick={onBack}>← Knowledge Base</button>
+                <p className="empty-state">This topic is no longer in the library.</p>
+            </div>
+        );
+    }
+
+    const number = new Map(topic.sources.map((s, i) => [s.id, i + 1]));
+    const cost = dollars(topic.articleUsage?.cost ?? null);
+
+    return (
+        <div className="kb-view">
+            <button className="kb-back" onClick={onBack}>← Knowledge Base</button>
+
+            <div className="view-header kb-article-header">
+                <div className="view-title">
+                    <span className="view-eyebrow">
+                        {topic.sourceCount} source{topic.sourceCount === 1 ? '' : 's'}
+                        {topic.tags.length > 0 && ` · ${topic.tags.slice(0, 6).join(', ')}`}
+                    </span>
+                    <h1>{topic.name}</h1>
+                </div>
+                {api && (
+                    <div className="header-actions">
+                        {topic.hasPrevious && (
+                            <button className="btn-secondary" onClick={restore} disabled={Boolean(busy)}>
+                                Restore previous
+                            </button>
+                        )}
+                        <button className="btn-primary" onClick={write} disabled={Boolean(busy)}>
+                            {!topic.hasArticle
+                                ? 'Write article'
+                                : topic.newSourceCount > 0
+                                  ? `Update · ${topic.newSourceCount} new source${topic.newSourceCount === 1 ? '' : 's'}`
+                                  : 'Update'}
+                        </button>
+                    </div>
+                )}
+            </div>
+
+            {busy && (
+                <div className="kb-progress" role="status">
+                    <span className="kb-spinner" />
+                    <span>{busy.label}… {elapsed((now - busy.started) / 1000)}. This usually takes a minute or two.</span>
+                    <button className="btn-secondary kb-small" onClick={() => api?.kbCancel()}>Cancel</button>
+                </div>
+            )}
+            {message && (
+                <div className={`kb-message ${message.ok ? 'ok' : 'failed'}`} role="status">
+                    <span>{message.text}</span>
+                    {message.settings && (
+                        <button className="btn-secondary kb-small" onClick={onOpenSettings}>Open Settings</button>
+                    )}
+                </div>
+            )}
+
+            {play && (
+                <div className="kb-player-dock">
+                    <VideoPlayer request={play} onClose={() => setPlay(null)} />
+                </div>
+            )}
+
+            {topic.article ? (
+                <>
+                    <p className="kb-meta">
+                        Written {day(topic.articleAt)} by {modelName(topic.articleModel)}
+                        {cost && ` · ${cost}`}
+                        {topic.newSourceCount > 0 &&
+                            ` · ${topic.newSourceCount} source${topic.newSourceCount === 1 ? ' was' : 's were'} added since`}
+                    </p>
+                    <ArticleBody markdown={topic.article} points={topic.points} sources={topic.sources} onCite={onCite} />
+                </>
+            ) : (
+                <p className="empty-state">
+                    No article yet.{api ? ' Write one from this topic’s points.' : ' Articles are written on the Mac.'}
+                </p>
+            )}
+
+            <section className="kb-sources" ref={sourcesRef}>
+                <h2>Sources</h2>
+                <ol>
+                    {topic.sources.map((s) => (
+                        <li key={s.id} className="kb-source">
+                            <span className="kb-cite-source">{number.get(s.id)}</span>
+                            <div className="kb-source-body">
+                                <div className="kb-source-title">{s.title}</div>
+                                <div className="kb-source-meta">
+                                    {[s.creator, published(s.publishedAt), length(s.durationS), `${s.pointCount} points`]
+                                        .filter(Boolean)
+                                        .join(' · ')}
+                                </div>
+                                <div className="kb-source-actions">
+                                    {s.youtubeId && (
+                                        <button
+                                            className="kb-link-btn"
+                                            onClick={() => setPlay({ videoId: s.youtubeId!, start: 0, title: s.title, nonce: Date.now() })}
+                                        >
+                                            Play
+                                        </button>
+                                    )}
+                                    <a className="kb-link-btn" href={s.url} target="_blank" rel="noopener noreferrer">
+                                        Open on YouTube
+                                    </a>
+                                    {s.description && (
+                                        <button
+                                            className="kb-link-btn"
+                                            onClick={() => setOpenSource(openSource === s.id ? null : s.id)}
+                                        >
+                                            {openSource === s.id ? 'Hide description' : 'Description'}
+                                        </button>
+                                    )}
+                                </div>
+                                {openSource === s.id && s.description && <p className="kb-source-description">{s.description}</p>}
+                            </div>
+                        </li>
+                    ))}
+                </ol>
+                <p className="kb-meta">
+                    A “?” after a time means its quote wasn’t found in the captions, so the moment may be off. “desc” points come
+                    from the video’s description.
+                </p>
+            </section>
+        </div>
+    );
+};
+
+export default TopicArticle;

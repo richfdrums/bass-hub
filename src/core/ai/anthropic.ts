@@ -5,6 +5,30 @@ import { AiError, cutOff, declined, httpError, unreachable, type AiClient } from
 
 const NAME = 'Anthropic';
 
+/**
+ * Dollars per million input and output tokens. Anthropic's API reports
+ * neither prices nor cost, so these come from its price list (2026-11).
+ * Longest prefix wins; an unlisted model shows tokens without a cost.
+ */
+const PRICES: [prefix: string, input: number, output: number][] = [
+  ['claude-fable-5-2', 8, 40],
+  ['claude-fable-5', 10, 50],
+  ['claude-mythos-5-2', 8, 40],
+  ['claude-mythos-5', 10, 50],
+  ['claude-opus-5-5', 4, 20],
+  ['claude-opus-5', 5, 25],
+  ['claude-opus-4', 5, 25],
+  ['claude-sonnet-5', 2, 10],
+  ['claude-sonnet-4', 3, 15],
+  ['claude-haiku-5-5', 0.1, 0.5],
+  ['claude-haiku-4', 1, 5],
+];
+
+function price(model: string): [number, number] | null {
+  const match = PRICES.filter(([prefix]) => model.startsWith(prefix)).sort((a, b) => b[0].length - a[0].length)[0];
+  return match ? [match[1], match[2]] : null;
+}
+
 export function anthropicClient(apiKey: string): AiClient {
   // Both are set explicitly because the SDK otherwise falls back to environment
   // variables, and the key in Settings is meant to be the only source.
@@ -21,6 +45,10 @@ export function anthropicClient(apiKey: string): AiClient {
       }
       if (err instanceof Anthropic.APIConnectionError) throw unreachable(NAME);
       if (err instanceof Anthropic.APIError) throw httpError(NAME, err.status ?? 0, err.apiMessage ?? err.message);
+      // A stream cut off partway arrives as a plain network error.
+      if (err instanceof Error && /terminated|socket|ECONNRESET|network/i.test(err.message)) {
+        throw new AiError(`The connection to ${NAME} dropped partway through the reply.`, { retryable: true });
+      }
       throw err;
     }
   }
@@ -40,9 +68,8 @@ export function anthropicClient(apiKey: string): AiClient {
           models.push({
             id: m.id,
             name: m.display_name,
-            // Anthropic's API doesn't report prices.
-            inputPrice: null,
-            outputPrice: null,
+            inputPrice: price(m.id)?.[0] ?? null,
+            outputPrice: price(m.id)?.[1] ?? null,
             structured: m.capabilities?.structured_outputs?.supported ?? null,
           });
         }
@@ -69,12 +96,14 @@ export function anthropicClient(apiKey: string): AiClient {
         if (message.stop_reason === 'max_tokens' || message.stop_reason === 'model_context_window_exceeded') {
           throw cutOff();
         }
+        const rates = price(message.model);
+        const { input_tokens: inputTokens, output_tokens: outputTokens } = message.usage;
         return {
           text: message.content.map((block) => (block.type === 'text' ? block.text : '')).join(''),
           model: message.model,
-          inputTokens: message.usage.input_tokens,
-          outputTokens: message.usage.output_tokens,
-          cost: null,
+          inputTokens,
+          outputTokens,
+          cost: rates ? (inputTokens * rates[0] + outputTokens * rates[1]) / 1_000_000 : null,
         };
       }),
   };

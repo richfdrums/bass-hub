@@ -25,8 +25,10 @@ export const KB_SCHEMA = `
     chapters TEXT,                   -- JSON
     tags TEXT,                       -- JSON, the creator's own tags
     content TEXT,                    -- article text, or the video's captions as JSON
-    status TEXT NOT NULL DEFAULT 'pending',
+    status TEXT NOT NULL DEFAULT 'pending', -- 'fetched', 'extracted' (topics not yet confirmed), 'done'
     error TEXT,
+    extraction TEXT,                 -- JSON: the last extraction's suggested topics, tags and name fixes
+    usage TEXT,                      -- JSON: the last extraction's model, tokens and cost
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
   );
 
@@ -38,6 +40,7 @@ export const KB_SCHEMA = `
     text TEXT NOT NULL,
     quote TEXT,
     verified INTEGER NOT NULL DEFAULT 0,
+    unsure TEXT,                     -- what the captions garbled, when nothing settles it
     model TEXT,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
   );
@@ -50,9 +53,11 @@ export const KB_SCHEMA = `
     article TEXT,
     article_model TEXT,
     article_at DATETIME,
+    article_usage TEXT,              -- JSON: model, tokens and cost
     previous_article TEXT,
     previous_article_model TEXT,
     previous_article_at DATETIME,
+    previous_article_usage TEXT,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
   );
 

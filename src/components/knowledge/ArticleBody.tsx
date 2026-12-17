@@ -1,0 +1,78 @@
+import React, { useMemo } from 'react';
+import ReactMarkdown, { type Components } from 'react-markdown';
+import remarkGfm from 'remark-gfm';
+import { clock } from '../../core/kb/captions';
+import type { KbPoint, KbSource } from '../../shared/kb';
+
+interface Props {
+    markdown: string;
+    points: KbPoint[];
+    sources: KbSource[];
+    onCite: (point: KbPoint, source: KbSource) => void;
+}
+
+const CITE = '#cite-';
+
+/** Turns [p12, p14] into a link the renderer below draws as timestamp chips. */
+const markCitations = (markdown: string) =>
+    markdown.replace(/\s*\[(p\d+(?:\s*,\s*p\d+)*)\]/g, (_, ids: string) =>
+        ` [cite](${CITE}${ids.split(/\s*,\s*/).map((id) => id.slice(1)).join('-')})`
+    );
+
+/**
+ * A topic article. Raw HTML in the Markdown is ignored, and the only links
+ * drawn are citations: the text came from a model reading web content.
+ */
+const ArticleBody = ({ markdown, points, sources, onCite }: Props) => {
+    const pointById = useMemo(() => new Map(points.map((p) => [p.id, p])), [points]);
+    const sourceById = useMemo(() => new Map(sources.map((s) => [s.id, s])), [sources]);
+    const numberOf = useMemo(() => new Map(sources.map((s, i) => [s.id, i + 1])), [sources]);
+    const several = sources.length > 1;
+
+    const components: Components = useMemo(
+        () => ({
+            a: ({ href, children }) => {
+                if (!href?.startsWith(CITE)) return <span>{children}</span>;
+                const cited = href
+                    .slice(CITE.length)
+                    .split('-')
+                    .map((id) => pointById.get(Number(id)))
+                    .filter((p): p is KbPoint => Boolean(p));
+                return (
+                    <span className="kb-cites">
+                        {cited.map((point) => {
+                            const source = sourceById.get(point.sourceId);
+                            if (!source) return null;
+                            const label = point.startS === null ? 'desc' : clock(point.startS);
+                            return (
+                                <button
+                                    key={point.id}
+                                    type="button"
+                                    className={`kb-cite ${point.verified ? '' : 'unverified'}`}
+                                    onClick={() => onCite(point, source)}
+                                    title={`${source.title}${point.verified ? '' : ' (quote not found in the source, so this may be off)'}\n\n${point.text}`}
+                                >
+                                    {several && <span className="kb-cite-source">{numberOf.get(source.id)}</span>}
+                                    {label}
+                                    {!point.verified && '?'}
+                                </button>
+                            );
+                        })}
+                    </span>
+                );
+            },
+            img: () => null,
+        }),
+        [pointById, sourceById, numberOf, several, onCite]
+    );
+
+    return (
+        <div className="kb-article-body">
+            <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
+                {markCitations(markdown)}
+            </ReactMarkdown>
+        </div>
+    );
+};
+
+export default ArticleBody;

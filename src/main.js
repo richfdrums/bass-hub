@@ -1,10 +1,11 @@
-import { app, BrowserWindow, ipcMain, dialog } from 'electron';
+import { app, BrowserWindow, ipcMain, dialog, session } from 'electron';
 import path from 'node:path';
 import fs from 'node:fs';
 import started from 'electron-squirrel-startup';
 import { createAi } from './core/ai';
 import { backend, initBackend } from './core/backend';
 import { keychainAiKeys } from './main/platform/aiKeys';
+import { createImporter } from './main/kb/importer';
 import { openElectronDb, summarizeDatabase, validateSnapshot } from './main/platform/electronDb';
 import { platform } from './core/platform';
 import dotenv from 'dotenv';
@@ -122,6 +123,36 @@ ipcMain.handle('test-ai-key', (_event, provider) => ai.testAiKey(provider));
 ipcMain.handle('list-ai-models', (_event, provider) => ai.listAiModels(provider));
 ipcMain.handle('test-ai-model', (_event, task) => ai.testAiModel(task));
 
+// Knowledge Base. Reading is shared with the iPad; importing is Mac only.
+const kb = createImporter(ai);
+ipcMain.handle('kb-list-topics', () => backend.kbListTopics());
+ipcMain.handle('kb-get-topic', (_event, id) => backend.kbGetTopic(id));
+ipcMain.handle('kb-search', (_event, query) => backend.kbSearch(query));
+ipcMain.handle('kb-ytdlp-status', () => kb.kbYtdlpStatus());
+ipcMain.handle('kb-ytdlp-install', () => kb.kbYtdlpInstall());
+ipcMain.handle('kb-fetch-video', (_event, url) => kb.kbFetchVideo(url));
+ipcMain.handle('kb-extract', (_event, sourceId) => kb.kbExtract(sourceId));
+ipcMain.handle('kb-get-extraction', (_event, sourceId) => kb.kbGetExtraction(sourceId));
+ipcMain.handle('kb-add-to-topics', (_event, sourceId, chosen) => kb.kbAddToTopics(sourceId, chosen));
+ipcMain.handle('kb-write-topic', (_event, topicId) => kb.kbWriteTopic(topicId));
+ipcMain.handle('kb-restore-previous', (_event, topicId) => kb.kbRestorePrevious(topicId));
+ipcMain.handle('kb-cancel', () => kb.kbCancel());
+
+/**
+ * YouTube's embedded player refuses to play without a web address as the
+ * referrer (error 153), and the packaged app's page is a file:// one with
+ * none. Naming one on YouTube's own requests is enough; checked 2026-12-17.
+ */
+function allowYouTubeEmbeds() {
+  session.defaultSession.webRequest.onBeforeSendHeaders(
+    { urls: ['https://*.youtube.com/*', 'https://www.youtube-nocookie.com/*'] },
+    (details, callback) => {
+      if (!details.requestHeaders.Referer) details.requestHeaders.Referer = 'https://basshub.app/';
+      callback({ requestHeaders: details.requestHeaders });
+    }
+  );
+}
+
 /** One line per kind of data, so it's clear what a restore would take away. */
 const compareForRestore = (file, current) =>
   [['Gear items', 'gear'], ['Trips', 'trips'], ['Quick links', 'links'], ['Knowledge base topics', 'topics']]
@@ -207,6 +238,7 @@ app.whenReady().then(async () => {
   // Before any window can issue an IPC call.
   await openDatabase();
 
+  allowYouTubeEmbeds();
   createWindow();
 
   app.on('activate', () => {

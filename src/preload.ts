@@ -36,6 +36,19 @@ const api: Api = {
   testAiKey: (provider) => ipcRenderer.invoke('test-ai-key', provider),
   listAiModels: (provider) => ipcRenderer.invoke('list-ai-models', provider),
   testAiModel: (task) => ipcRenderer.invoke('test-ai-model', task),
+
+  kbListTopics: () => ipcRenderer.invoke('kb-list-topics'),
+  kbGetTopic: (id) => ipcRenderer.invoke('kb-get-topic', id),
+  kbSearch: (query) => ipcRenderer.invoke('kb-search', query),
+  kbYtdlpStatus: () => ipcRenderer.invoke('kb-ytdlp-status'),
+  kbYtdlpInstall: () => ipcRenderer.invoke('kb-ytdlp-install'),
+  kbFetchVideo: (url) => ipcRenderer.invoke('kb-fetch-video', url),
+  kbExtract: (sourceId) => ipcRenderer.invoke('kb-extract', sourceId),
+  kbGetExtraction: (sourceId) => ipcRenderer.invoke('kb-get-extraction', sourceId),
+  kbAddToTopics: (sourceId, chosen) => ipcRenderer.invoke('kb-add-to-topics', sourceId, chosen),
+  kbWriteTopic: (topicId) => ipcRenderer.invoke('kb-write-topic', topicId),
+  kbRestorePrevious: (topicId) => ipcRenderer.invoke('kb-restore-previous', topicId),
+  kbCancel: () => ipcRenderer.invoke('kb-cancel'),
 };
 
 contextBridge.exposeInMainWorld('fishingApi', api);

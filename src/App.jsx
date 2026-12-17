@@ -14,6 +14,7 @@ import GearCatalog from "./components/GearCatalog.jsx";
 import FishingTrips from "./components/FishingTrips.jsx";
 import QuickLinks from "./components/QuickLinks.jsx";
 import Settings from "./components/Settings.jsx";
+import KnowledgeBase from "./components/knowledge/KnowledgeBase";
 import Modal from "./components/Modal.jsx";
 import ThemeToggle from "./components/ThemeToggle.jsx";
 import { IS_IOS } from "./shared/platform";
@@ -138,6 +139,8 @@ const App = () => {
         />;
       case 'links':
         return <QuickLinks />;
+      case 'knowledge':
+        return <KnowledgeBase onOpenSettings={() => setActiveTab('settings')} />;
       case 'settings':
         return <Settings />;
       default:

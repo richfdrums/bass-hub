@@ -114,7 +114,7 @@ async function readReply(response: Response, model: string, request: AiRequest):
       if (!data || data === '[DONE]') continue;
 
       const event = JSON.parse(data);
-      if (event.error) throw new AiError(`${NAME} stopped partway: ${event.error.message}`);
+      if (event.error) throw new AiError(`${NAME} stopped partway: ${event.error.message}`, { retryable: true });
       const choice = event.choices?.[0];
       reply.text += choice?.delta?.content ?? '';
       finish = choice?.finish_reason ?? finish;
@@ -129,7 +129,9 @@ async function readReply(response: Response, model: string, request: AiRequest):
 
   if (finish === 'length') throw cutOff();
   if (finish === 'content_filter') throw declined();
-  if (finish !== 'stop') throw new AiError(`${NAME} ended the reply early (${finish ?? 'connection closed'}).`);
+  if (finish !== 'stop') {
+    throw new AiError(`${NAME} ended the reply early (${finish ?? 'connection closed'}).`, { retryable: true });
+  }
   return reply;
 }
 

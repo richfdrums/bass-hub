@@ -19,7 +19,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs, promisify } from 'node:util';
 import dotenv from 'dotenv';
-import { EXTRACT_SCHEMA, EXTRACT_SYSTEM, WRITE_SYSTEM, extractUser, writeUser } from './prompts.mjs';
+import { EXTRACT_SCHEMA, EXTRACT_SYSTEM, WRITE_SYSTEM, extractUser, writeUser } from '../../src/core/kb/prompts.ts';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '../..');
