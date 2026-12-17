@@ -39,7 +39,7 @@ On iPad there is no IPC: add the method to `backend` (shared) or to `src/ios/pla
 - `gear` is a single wide table with category-specific nullable columns (rod/reel/lure/line/terminal). Inserts/updates are driven by the `gearColumns` whitelist — a new gear column must be added to both the schema/migration and `gearColumns`.
 - `trips.links` is stored as a JSON string and parsed in `getTrips`.
 - `PRAGMA user_version = 1` is written after migrations; a database with a newer version is refused at startup, and both import paths check it before replacing anything.
-- Desktop restore overwrites the DB file and relaunches the app; it validates the file and closes the connection first.
+- Desktop restore validates the file, closes the connection, overwrites the DB file, then reopens it and reloads the window. It doesn't use `app.relaunch()`, which leaves a dead window on macOS.
 
 **Images**: `src/components/GearImage.tsx` owns the rule — `image_path` (local file, desktop override) → `image_url` (hotlinked product image) → nothing. Local paths are displayed via `file://`, which is why `webSecurity: false` is set on the BrowserWindow; the iPad entry point overrides the resolver to `null` so rows fall through to `image_url`. Nothing is downloaded: Smart Extract stores the product image URL. A URL that fails to load drops the image instead of showing a broken glyph.
 

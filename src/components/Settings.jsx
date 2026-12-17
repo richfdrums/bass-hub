@@ -298,7 +298,7 @@ const Settings = () => {
 
                             <div className="action-card warning">
                                 <h3>Restore Data</h3>
-                                <p>Import a previously exported database. <strong>Note: This will overwrite your current data and restart the app.</strong></p>
+                                <p>Import a previously exported database. <strong>Note: This will overwrite your current data.</strong></p>
                                 <button
                                     className="btn-secondary"
                                     onClick={handleImport}

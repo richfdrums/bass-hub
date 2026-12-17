@@ -5,7 +5,7 @@ import started from 'electron-squirrel-startup';
 import { createAi } from './core/ai';
 import { backend, initBackend } from './core/backend';
 import { keychainAiKeys } from './main/platform/aiKeys';
-import { openElectronDb, validateSnapshot } from './main/platform/electronDb';
+import { openElectronDb, summarizeDatabase, validateSnapshot } from './main/platform/electronDb';
 import { platform } from './core/platform';
 import dotenv from 'dotenv';
 // Load environment variables
@@ -39,6 +39,16 @@ const createWindow = () => {
 
   // Open the DevTools.
   // mainWindow.webContents.openDevTools();
+};
+
+/** Opens and migrates the database. Runs at startup, and again after a restore. */
+const openDatabase = async () => {
+  const dbPath = path.join(app.getPath('userData'), 'fishing_hub_v6.db');
+  await initBackend({
+    db: openElectronDb(dbPath),
+    appVersion: app.getVersion(),
+    dbPath,
+  });
 };
 
 // IPC Handlers
@@ -112,6 +122,12 @@ ipcMain.handle('test-ai-key', (_event, provider) => ai.testAiKey(provider));
 ipcMain.handle('list-ai-models', (_event, provider) => ai.listAiModels(provider));
 ipcMain.handle('test-ai-model', (_event, task) => ai.testAiModel(task));
 
+/** One line per kind of data, so it's clear what a restore would take away. */
+const compareForRestore = (file, current) =>
+  [['Gear items', 'gear'], ['Trips', 'trips'], ['Quick links', 'links'], ['Knowledge base topics', 'topics']]
+    .map(([label, key]) => `${label}: ${file[key]} in the backup, ${current ? current[key] : 'unknown'} on this Mac`)
+    .join('\n');
+
 // Data Backup & Restore Handlers
 ipcMain.handle('export-database', async (event) => {
   const dbPath = platform().dbPath;
@@ -159,20 +175,24 @@ ipcMain.handle('import-database', async (event) => {
     try {
       const { response } = await dialog.showMessageBox({
         type: 'warning',
-        buttons: ['Cancel', 'Restore & Restart'],
+        buttons: ['Cancel', 'Restore'],
         defaultId: 0,
         title: 'Confirm Restore',
-        message: 'Restoring a backup will overwrite all current data. The application will restart to apply changes.',
-        detail: 'Make sure you have a current backup if you want to keep your existing data.'
+        message: 'Replace everything on this Mac with this backup?',
+        detail: `${compareForRestore(validation.summary, summarizeDatabase(dbPath))}\n\nNothing is merged: anything that is only on this Mac will be lost.`
       });
 
       if (response === 1) {
         // Close first: copying over a file with an open handle is undefined
-        // behaviour, and on a bad copy the app would restart into a corrupt DB.
+        // behaviour. Then reopen in place, because after app.relaunch() macOS
+        // kills the new copy's window process along with the old app.
         await platform().db.close?.();
-        fs.copyFileSync(backupPath, dbPath);
-        app.relaunch();
-        app.exit(0);
+        try {
+          fs.copyFileSync(backupPath, dbPath);
+        } finally {
+          await openDatabase();
+        }
+        for (const window of BrowserWindow.getAllWindows()) window.webContents.reload();
         return { success: true };
       }
     } catch (err) {
@@ -184,13 +204,8 @@ ipcMain.handle('import-database', async (event) => {
 });
 
 app.whenReady().then(async () => {
-  // Open and migrate the DB before any window can issue an IPC call.
-  const dbPath = path.join(app.getPath('userData'), 'fishing_hub_v6.db');
-  await initBackend({
-    db: openElectronDb(dbPath),
-    appVersion: app.getVersion(),
-    dbPath,
-  });
+  // Before any window can issue an IPC call.
+  await openDatabase();
 
   createWindow();
 
