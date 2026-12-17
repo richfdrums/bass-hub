@@ -212,7 +212,7 @@ Throwaway code, except for the prompts.
 - [x] Write one article about the topic, not a report on the sources: no "the video", "he" or years in
       the text, and sections named after what they cover. Rewritten from the saved points: mentions in
       the text fell from 59–62 to none in both Opus articles, and from 9 to none in DeepSeek and Sonnet.
-      Opus still opened one part with "The sources differ on…"
+      Opus opened one part with "The sources differ on…" until the prompt said not to announce it
 - [x] Run the downloaded yt-dlp from a **packaged** Bass Hub (`npm run package`). Checked
       2026-12-17 from a throwaway packaged copy (ad-hoc signed, arm64), started with `open`. It
       downloaded `yt-dlp_macos` 2026.12.12 (38 MB, universal) with `fetch` in about 2 s, matched
