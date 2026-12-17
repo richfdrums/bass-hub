@@ -5,6 +5,10 @@
 //   node scripts/kb-spike/run.mjs                            the Strolling video
 //   node scripts/kb-spike/run.mjs --topic X --models a,b URL [URL ...]
 //
+// A model written as extract+write uses one model for each step, such as
+// deepseek/deepseek-v4.1-flash+anthropic/claude-opus-5.5. Each extraction runs
+// once per run, however many entries share it.
+//
 // Needs OPENROUTER_API_KEY in .env, and yt-dlp: $YTDLP, then PATH, then Stem
 // Studio's copy. Results go to scripts/kb-spike/out/ (git-ignored).
 
@@ -23,7 +27,8 @@ const CACHE = path.join(OUT, 'captions');
 dotenv.config({ path: path.join(REPO, '.env'), quiet: true });
 
 const API = process.env.OPENROUTER_BASE_URL || 'https://openrouter.ai/api/v1';
-const MAX_TOKENS = 24_000;
+// Room for reasoning plus a long list of points. Every model used here allows more.
+const MAX_TOKENS = 64_000;
 
 const { values: opts, positionals } = parseArgs({
   allowPositionals: true,
@@ -31,12 +36,17 @@ const { values: opts, positionals } = parseArgs({
     topic: { type: 'string', default: 'Strolling' },
     models: {
       type: 'string',
-      default: 'deepseek/deepseek-v4.1-flash,anthropic/claude-sonnet-5.5,anthropic/claude-opus-5.5',
+      default: 'deepseek/deepseek-v4.1-flash,anthropic/claude-sonnet-5.5,anthropic/claude-opus-5.5,'
+        + 'deepseek/deepseek-v4.1-flash+anthropic/claude-opus-5.5',
     },
     'dry-run': { type: 'boolean', default: false },
   },
 });
 const models = opts.models.split(',').map((m) => m.trim()).filter(Boolean);
+const pair = (model) => {
+  const [extract, write = extract] = model.split('+');
+  return { extract, write };
+};
 const urls = positionals.length ? positionals : ['https://youtu.be/pVyMLdYD6fg'];
 
 // ---------------------------------------------------------------- YouTube
@@ -119,6 +129,12 @@ function transcriptLines(words) {
 
 const normalize = (text) => text.toLowerCase().replace(/[^a-z0-9]/g, '');
 
+/** True when a quote said to come from the description really is in it. */
+function inDescription(quote, description) {
+  const needle = normalize(quote);
+  return needle.length >= 12 && normalize(description).includes(needle);
+}
+
 /**
  * Finds a quote in the transcript and returns the time it is really spoken, or
  * null. With several matches, the one closest to the model's own guess wins.
@@ -167,10 +183,12 @@ async function complete(model, system, user, schema) {
   }
 
   let text = '';
+  let reasoning = '';
   let finish = null;
   let usage = {};
   let buffer = '';
   const decoder = new TextDecoder();
+  try {
   for await (const chunk of response.body) {
     buffer += decoder.decode(chunk, { stream: true });
     const lines = buffer.split('\n');
@@ -181,11 +199,21 @@ async function complete(model, system, user, schema) {
       const event = JSON.parse(data);
       if (event.error) throw new Error(event.error.message);
       text += event.choices?.[0]?.delta?.content || '';
+      reasoning += event.choices?.[0]?.delta?.reasoning || '';
       finish = event.choices?.[0]?.finish_reason || finish;
       usage = event.usage || usage;
     }
   }
-  if (finish !== 'stop') throw new Error(`Reply ended early (${finish || 'connection closed'})`);
+  } catch (err) {
+    err.partial = { text, reasoning, usage };
+    throw err;
+  }
+  if (finish !== 'stop') {
+    const err = new Error(`Reply ended early (${finish || 'connection closed'}, `
+      + `${usage.completion_tokens ?? '?'} tokens out, ${text.length} characters of reply)`);
+    err.partial = { text, reasoning, usage };
+    throw err;
+  }
   return {
     text,
     tokensIn: usage.prompt_tokens || 0,
@@ -213,42 +241,72 @@ function linkCitations(article, points, videos) {
       if (!point) { unknown.push(id); return []; }
       cited.add(id);
       const video = videos.find((v) => v.sid === point.sid);
-      const label = videos.length > 1 ? `${video.sid} ${clock(point.start_s)}` : clock(point.start_s);
-      return `[${label}${point.verified ? '' : '?'}](https://youtu.be/${video.id}?t=${point.start_s})`;
+      const where = point.from === 'description' ? 'description' : clock(point.start_s);
+      const label = videos.length > 1 ? `${video.sid} ${where}` : where;
+      const url = point.from === 'description'
+        ? `https://www.youtube.com/watch?v=${video.id}`
+        : `https://youtu.be/${video.id}?t=${point.start_s}`;
+      return `[${label}${point.verified ? '' : '?'}](${url})`;
     });
     return links.length ? ` (${links.join(', ')})` : '';
   });
   return { text, cited, unknown };
 }
 
-async function runModel(model, videos, dir) {
-  const name = model.replace(/[^\w.-]+/g, '_');
+const fileName = (model) => model.replace(/[^\w.+-]+/g, '_');
+
+/** Extracts points from every video with one model. */
+async function extractAll(model, videos, dir) {
+  const name = fileName(model);
   const calls = [];
   const points = [];
   const extracts = [];
-
   for (const video of videos) {
-    const reply = await complete(model, EXTRACT_SYSTEM, extractUser(video, video.lines), EXTRACT_SCHEMA);
+    let reply;
+    try {
+      reply = await complete(model, EXTRACT_SYSTEM, extractUser(video, video.lines), EXTRACT_SCHEMA);
+    } catch (err) {
+      if (err.partial) writeFileSync(path.join(dir, `${name}.${video.sid}.partial.json`), JSON.stringify(err.partial, null, 2));
+      throw err;
+    }
     calls.push(reply);
     // Saved before parsing: a reply we paid for shouldn't be lost to a bug here.
     writeFileSync(path.join(dir, `${name}.${video.sid}.raw.json`), reply.text);
     const extract = JSON.parse(reply.text);
     extracts.push(extract);
     for (const point of extract.points) {
-      const found = locateQuote(point.quote, video.words, point.start_s);
+      const fromDescription = point.from === 'description';
+      const found = fromDescription ? null : locateQuote(point.quote, video.words, point.start_s);
       points.push({
         ...point,
         id: `p${points.length + 1}`,
         sid: video.sid,
-        start_s: found ?? point.start_s,
-        verified: found !== null,
+        start_s: fromDescription ? 0 : (found ?? point.start_s),
+        verified: fromDescription ? inDescription(point.quote, video.description) : found !== null,
       });
     }
     console.log(`  ${model}: ${extract.points.length} points from ${video.sid}`);
   }
   writeFileSync(path.join(dir, `${name}.points.json`), JSON.stringify({ extracts, points }, null, 2));
+  return { calls, points, extracts };
+}
 
-  const reply = await complete(model, WRITE_SYSTEM, writeUser(opts.topic, videos, points));
+const extractions = new Map();
+
+async function runModel(model, videos, dir) {
+  const { extract: extractModel, write: writeModel } = pair(model);
+  const name = fileName(model);
+  if (!extractions.has(extractModel)) extractions.set(extractModel, extractAll(extractModel, videos, dir));
+  const extraction = await extractions.get(extractModel);
+  const { points, extracts } = extraction;
+  // A shared extraction is counted against each entry that uses it.
+  const calls = [...extraction.calls];
+
+  const wanted = normalize(opts.topic);
+  const aliases = [...new Set(extracts.flatMap((e) => e.topics)
+    .filter((t) => normalize(t.name) === wanted)
+    .flatMap((t) => t.aliases))];
+  const reply = await complete(writeModel, WRITE_SYSTEM, writeUser(opts.topic, aliases, videos, points));
   calls.push(reply);
   const { text, cited, unknown } = linkCitations(reply.text.trim(), points, videos);
 
@@ -258,6 +316,8 @@ async function runModel(model, videos, dir) {
     file: `${name}.md`,
     points: points.length,
     verified: points.filter((p) => p.verified).length,
+    description: points.filter((p) => p.from === 'description').length,
+    unsure: points.filter((p) => p.unsure).length,
     cited: cited.size,
     unknown: unknown.length,
     words: reply.text.split(/\s+/).length,
@@ -280,7 +340,7 @@ ${videos.map((v) => `- ${v.sid}: [${v.title}](https://youtu.be/${v.id}) by ${v.c
 **Tags:** ${unique(extracts.flatMap((e) => e.tags))}
 **Name fixes:** ${unique(extracts.flatMap((e) => e.corrections.map((c) => `${c.heard} → ${c.meant}`))) || 'none'}
 
-Written by \`${model}\`. A "?" after a time means the supporting quote wasn't found in the captions.
+${extractModel === writeModel ? `Written by \`${model}\`` : `Points by \`${extractModel}\`, written by \`${writeModel}\``}. A "?" after a citation means the supporting quote wasn't found in the captions or the description.
 `);
   console.log(`  ${model}: article done, $${stats.cost.toFixed(3)}`);
   return stats;
@@ -295,9 +355,9 @@ async function estimate(videos) {
   const written = 9000 * videos.length + 6000;
   console.log(`\nRough estimate: ${Math.round(read)} tokens in, ${written} out per model`);
   for (const model of models) {
-    const price = data.find((m) => m.id === model)?.pricing;
-    console.log(price
-      ? `  ${model}: about $${(read * price.prompt + written * price.completion).toFixed(3)}`
+    const prices = Object.values(pair(model)).map((id) => data.find((m) => m.id === id)?.pricing);
+    console.log(prices.every(Boolean)
+      ? `  ${model}: about $${(read * prices[0].prompt + written * prices[1].completion).toFixed(3)}`
       : `  ${model}: not on OpenRouter, check the name`);
   }
 }
@@ -320,12 +380,14 @@ async function main() {
   const results = await Promise.allSettled(models.map((m) => runModel(m, videos, dir)));
 
   const rows = results.map((r, i) => r.status === 'rejected'
-    ? `| ${models[i]} | failed: ${r.reason.message.replace(/[|\n]/g, ' ')} | | | | | | |`
-    : `| [${r.value.model}](${r.value.file}) | ${r.value.words} | ${r.value.points} | ${r.value.verified} | ${r.value.cited} | ${r.value.unknown} | $${r.value.cost.toFixed(3)} | ${r.value.seconds}s |`);
+    ? `| ${models[i]} | failed: ${r.reason.message.replace(/[|\n]/g, ' ')} | | | | | | | | |`
+    : `| [${r.value.model}](${r.value.file}) | ${r.value.words} | ${r.value.points} | ${r.value.description} | ${r.value.unsure} | ${r.value.verified} | ${r.value.cited} | ${r.value.unknown} | $${r.value.cost.toFixed(3)} | ${r.value.seconds}s |`);
   const summary = `# ${opts.topic}: model comparison
 
-| Model | Words | Points | Quotes found | Points cited | Bad citations | Cost | Time |
-|---|---|---|---|---|---|---|---|
+A shared extraction's cost and time are counted in each row that uses it.
+
+| Model | Words | Points | From description | Unsure | Quotes found | Points cited | Bad citations | Cost | Time |
+|---|---|---|---|---|---|---|---|---|---|
 ${rows.join('\n')}
 `;
   writeFileSync(path.join(dir, 'summary.md'), summary);

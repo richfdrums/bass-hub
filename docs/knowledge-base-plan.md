@@ -198,9 +198,12 @@ Throwaway code, except for the prompts.
 
 - [x] Write the Strolling article from the sample video with three models, from a script. Only this
       script reads a key from `.env`; the app won't
-- [ ] Fix what the first run got wrong: facts from the description linked to a video time, points that
+- [x] Fix what the first run got wrong: facts from the description linked to a video time, points that
       bundle several facts, missing other names, and garbled numbers guessed at instead of flagged.
-      Rerun, including one model extracting and another writing
+      Rerun, including one model extracting and another writing. Fixed in all four articles, except
+      that Sonnet still bundles a few facts. Extraction replies need room: DeepSeek needed more than
+      24,000 tokens once, and two of its four runs failed (out of room, connection dropped), so the
+      app must retry and save what it has
 - [ ] Add a second video on the same topic and rewrite, to test combining sources
 - [ ] Run the downloaded yt-dlp from a **packaged** Bass Hub (`npm run package`)
 - [ ] Play the sample video inline from 5:59 in the packaged Mac app and on a real iPad
