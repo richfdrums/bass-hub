@@ -1,7 +1,7 @@
 # Knowledge Base Plan
 
-**Status: Phase 0 in progress. The AI settings from Phase 1 are built for the Mac.** Written 2026-12-16 from
-[knowledge-base-brainstorm.md](knowledge-base-brainstorm.md) and the discussion that followed.
+**Status: Phase 0 in progress. The AI settings from Phase 1 are built for the Mac.**
+Written 2026-12-16.
 
 **Goal:** a new Knowledge Base area in Bass Hub. Give it YouTube videos and web articles, and AI
 turns them into topic articles ("Strolling") that cite their sources down to the video timestamp.
