@@ -113,7 +113,7 @@ const TopicList = ({ topics, canImport, onOpen, onImport, queuePanel }: Props) =
                                 type="search"
                                 value={query}
                                 onChange={(e) => setQuery(e.target.value)}
-                                placeholder="Search topics and articles"
+                                placeholder="Search"
                                 aria-label="Search topics and articles"
                             />
                         </label>

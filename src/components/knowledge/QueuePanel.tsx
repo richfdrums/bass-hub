@@ -37,8 +37,7 @@ const QueuePanel = ({ queue, onReview, onInbox, onOpenSettings }: Props) => {
             {queue.inboxCount > 0 && (
                 <div className="kb-queue-review">
                     <span>
-                        {queue.inboxCount} new video{queue.inboxCount === 1 ? '' : 's'} from your playlist. Nothing is read
-                        until you approve {queue.inboxCount === 1 ? 'it' : 'them'}.
+                        {queue.inboxCount} new video{queue.inboxCount === 1 ? '' : 's'} from your playlist.
                     </span>
                     <button className="btn-primary kb-small" onClick={onInbox}>Open inbox</button>
                 </div>
