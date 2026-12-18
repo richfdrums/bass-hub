@@ -14,7 +14,7 @@ import { YouTubePlayer } from './platform/plugins';
 import { keychainAiKeys } from './platform/aiKeys';
 import { createAi } from '../core/ai';
 import type { Fetch } from '../core/ai/client';
-import { createAsk } from '../core/kb/ask';
+import { createAsk } from '../core/ask/ask';
 import type { Api } from '../shared/api';
 
 const DB_NAME = 'fishing_hub_v6.db';

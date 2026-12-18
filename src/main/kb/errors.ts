@@ -1,7 +1,7 @@
 // Turns any failure in an import step into a result the page can act on.
 
 import type { KbResult } from '../../shared/kb';
-import { aiFailure } from '../../core/kb/ask';
+import { aiFailure } from '../../core/ask/ask';
 import { ArticleError } from '../../core/kb/article';
 import { FetchError } from './youtube';
 import { YtdlpError } from './ytdlp';

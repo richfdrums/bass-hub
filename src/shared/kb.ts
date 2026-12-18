@@ -173,32 +173,6 @@ export interface KnowledgeApi {
   kbSearch(query: string): Promise<number[]>;
 }
 
-/** One turn of an Ask AI conversation, as sent back with the next question. */
-export interface KbAskTurn {
-  role: 'user' | 'assistant';
-  content: string;
-}
-
-/** Sent while an answer is being written: first what the library found, then the text as it arrives. */
-export type KbAskProgress =
-  | { type: 'context'; points: KbPoint[]; sources: KbSource[] }
-  | { type: 'text'; text: string };
-
-export interface KbAnswer {
-  text: string;
-  /** What the answer may cite. */
-  points: KbPoint[];
-  sources: KbSource[];
-  usage: KbUsage;
-}
-
-/** Ask AI. Both shells: the Mac runs it in the main process, the iPad in the page. */
-export interface KbAskApi {
-  /** `id` is the caller's, to stop the answer with. */
-  kbAsk(id: string, question: string, history: KbAskTurn[], onProgress: (progress: KbAskProgress) => void): Promise<KbResult<KbAnswer>>;
-  kbAskStop(id: string): Promise<void>;
-}
-
 /** Importing and writing. Mac only. */
 export interface KnowledgeImportApi {
   kbYtdlpStatus(): Promise<KbYtdlpStatus>;

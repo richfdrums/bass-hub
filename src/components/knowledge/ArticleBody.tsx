@@ -11,6 +11,8 @@ interface Props {
     onCite: (point: KbPoint, source: KbSource) => void;
     /** Number each chip by its source, to match a numbered source list. */
     numbered?: boolean;
+    /** Web pages the text may link to. Any other link is drawn as plain text. */
+    links?: string[];
 }
 
 const CITE = '#cite-';
@@ -25,7 +27,7 @@ const markCitations = (markdown: string) =>
  * A topic article. Raw HTML in the Markdown is ignored, and the only links
  * drawn are citations: the text came from a model reading web content.
  */
-const ArticleBody = ({ markdown, points, sources, onCite, numbered = true }: Props) => {
+const ArticleBody = ({ markdown, points, sources, onCite, numbered = true, links }: Props) => {
     const pointById = useMemo(() => new Map(points.map((p) => [p.id, p])), [points]);
     const sourceById = useMemo(() => new Map(sources.map((s) => [s.id, s])), [sources]);
     const numberOf = useMemo(() => new Map(sources.map((s, i) => [s.id, i + 1])), [sources]);
@@ -34,7 +36,24 @@ const ArticleBody = ({ markdown, points, sources, onCite, numbered = true }: Pro
     const components: Components = useMemo(
         () => ({
             a: ({ href, children }) => {
-                if (!href?.startsWith(CITE)) return <span>{children}</span>;
+                if (href && !href.startsWith(CITE)) {
+                    const allowed = links?.some((url) => url.replace(/\/$/, '') === href.replace(/\/$/, ''));
+                    if (!allowed) return <span>{children}</span>;
+                    return (
+                        <a
+                            href={href}
+                            className="kb-web-link"
+                            title={href}
+                            onClick={(event) => {
+                                event.preventDefault();
+                                window.open(href, '_blank', 'noopener');
+                            }}
+                        >
+                            {children}
+                        </a>
+                    );
+                }
+                if (!href) return <span>{children}</span>;
                 const cited = href
                     .slice(CITE.length)
                     .split('-')
@@ -65,7 +84,7 @@ const ArticleBody = ({ markdown, points, sources, onCite, numbered = true }: Pro
             },
             img: () => null,
         }),
-        [pointById, sourceById, numberOf, several, onCite]
+        [pointById, sourceById, numberOf, several, onCite, links]
     );
 
     return (

@@ -3,7 +3,8 @@ import path from 'node:path';
 import fs from 'node:fs';
 import started from 'electron-squirrel-startup';
 import { createAi } from './core/ai';
-import { createAsk } from './core/kb/ask';
+import { createAsk } from './core/ask/ask';
+import { dumpChats, mergeChats } from './core/ask/store';
 import { backend, initBackend } from './core/backend';
 import { keychainAiKeys } from './main/platform/aiKeys';
 import { createImporter } from './main/kb/importer';
@@ -125,12 +126,15 @@ ipcMain.handle('list-ai-models', (_event, provider) => ai.listAiModels(provider)
 ipcMain.handle('test-ai-model', (_event, task) => ai.testAiModel(task));
 
 const ask = createAsk(ai);
-ipcMain.handle('kb-ask', (event, id, question, history) =>
-  ask.kbAsk(id, question, history, (progress) => {
-    if (!event.sender.isDestroyed()) event.sender.send('kb-ask-progress', id, progress);
+ipcMain.handle('ask-chats', () => ask.askChats());
+ipcMain.handle('ask-chat', (_event, id) => ask.askChat(id));
+ipcMain.handle('ask-delete-chat', (_event, id) => ask.askDeleteChat(id));
+ipcMain.handle('ask-question', (event, runId, chatId, question, focus) =>
+  ask.askQuestion(runId, chatId, question, focus, (progress) => {
+    if (!event.sender.isDestroyed()) event.sender.send('ask-progress', runId, progress);
   })
 );
-ipcMain.handle('kb-ask-stop', (_event, id) => ask.kbAskStop(id));
+ipcMain.handle('ask-stop', (_event, runId) => ask.askStop(runId));
 
 // Knowledge Base. Reading is shared with the iPad; importing is Mac only.
 // The background queue tells every window when it moves, so lists can refresh.
@@ -233,7 +237,7 @@ ipcMain.handle('import-database', async (event) => {
         defaultId: 0,
         title: 'Confirm Restore',
         message: 'Replace everything on this Mac with this backup?',
-        detail: `${compareForRestore(validation.summary, summarizeDatabase(dbPath))}\n\nNothing is merged: anything that is only on this Mac will be lost.`
+        detail: `${compareForRestore(validation.summary, summarizeDatabase(dbPath))}\n\nNothing else is merged: anything else that is only on this Mac will be lost. Ask AI chats are merged, so this Mac keeps its own and gains the backup's.`
       });
 
       if (response === 1) {
@@ -241,11 +245,14 @@ ipcMain.handle('import-database', async (event) => {
         // behaviour. Then reopen in place, because after app.relaunch() macOS
         // kills the new copy's window process along with the old app.
         await kbQueue.suspend();
+        // Ask AI chats are merged, not replaced: each device keeps its own.
+        const chats = await dumpChats();
         await platform().db.close?.();
         try {
           fs.copyFileSync(backupPath, dbPath);
         } finally {
           await openDatabase();
+          await mergeChats(chats);
           await kbQueue.start();
         }
         for (const window of BrowserWindow.getAllWindows()) window.webContents.reload();

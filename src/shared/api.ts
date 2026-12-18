@@ -3,7 +3,8 @@
 // in-process (src/ios/main.jsx). Keep in sync with the ipcMain handlers.
 
 import type { AiApi } from './ai';
-import type { KbAskApi, KbNativePlayerApi, KnowledgeApi, KnowledgeImportApi } from './kb';
+import type { AskApi } from './ask';
+import type { KbNativePlayerApi, KnowledgeApi, KnowledgeImportApi } from './kb';
 
 export interface RunResult {
   changes: number;
@@ -158,6 +159,6 @@ export type Api = CoreApi &
   DesktopApi &
   Partial<SnapshotApi> &
   AiApi &
-  KbAskApi &
+  AskApi &
   Partial<KnowledgeImportApi> &
   Partial<KbNativePlayerApi>;

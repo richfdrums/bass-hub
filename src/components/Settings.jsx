@@ -268,7 +268,7 @@ const Settings = () => {
                                 <h3>Import Snapshot</h3>
                                 <p>
                                     Replace everything on this iPad with a snapshot from your Mac.{' '}
-                                    <strong>This overwrites the current data — it does not merge.</strong>
+                                    <strong>This overwrites the current data — it does not merge.</strong> Ask AI chats are the exception: they're merged.
                                 </p>
                                 <button
                                     className="btn-secondary"
@@ -398,8 +398,9 @@ const Settings = () => {
                         </p>
                         <p className="snapshot-summary">
                             Importing replaces all of that here. It does not merge, and anything
-                            entered on this iPad since your last export is lost. A copy of the
-                            current database is kept on the device just in case.
+                            entered on this iPad since your last export is lost. Ask AI chats are
+                            merged instead, so this iPad keeps its own. A copy of the current
+                            database is kept on the device just in case.
                         </p>
                         <div className="modal-actions">
                             <button className="btn-secondary" onClick={() => setPendingSnapshot(null)}>

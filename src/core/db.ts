@@ -1,6 +1,7 @@
 // SQLite store, shared by both shells. Async all the way down because the
 // iOS binding is; the desktop adapter wraps better-sqlite3's sync API.
 
+import { ASK_SCHEMA } from './ask/store';
 import { KB_SCHEMA } from './kb/db';
 import { platform } from './platform';
 import type { GearItem, QuickLink, RunResult, Trip } from '../shared/api';
@@ -117,6 +118,7 @@ export async function initSchema(): Promise<void> {
 
   await platform().db.exec(SCHEMA);
   await platform().db.exec(KB_SCHEMA);
+  await platform().db.exec(ASK_SCHEMA);
 
   // Columns added after v1 of the schema. Order matters only for readability.
   await ensureColumn('gear', 'count', 'INTEGER DEFAULT 1');

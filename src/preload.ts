@@ -3,7 +3,7 @@
 
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
 import type { Api } from './shared/api';
-import type { KbAskProgress } from './shared/kb';
+import type { AskProgress } from './shared/ask';
 
 const api: Api = {
   getGear: () => ipcRenderer.invoke('get-gear'),
@@ -38,19 +38,22 @@ const api: Api = {
   listAiModels: (provider) => ipcRenderer.invoke('list-ai-models', provider),
   testAiModel: (task) => ipcRenderer.invoke('test-ai-model', task),
 
-  // Progress arrives as events tagged with the caller's id until the answer is done.
-  async kbAsk(id, question, history, onProgress) {
-    const listener = (_event: Electron.IpcRendererEvent, from: string, progress: KbAskProgress) => {
-      if (from === id) onProgress(progress);
+  askChats: () => ipcRenderer.invoke('ask-chats'),
+  askChat: (id) => ipcRenderer.invoke('ask-chat', id),
+  askDeleteChat: (id) => ipcRenderer.invoke('ask-delete-chat', id),
+  // Progress arrives as events tagged with the caller's run id until the answer is done.
+  async askQuestion(runId, chatId, question, focus, onProgress) {
+    const listener = (_event: Electron.IpcRendererEvent, from: string, progress: AskProgress) => {
+      if (from === runId) onProgress(progress);
     };
-    ipcRenderer.on('kb-ask-progress', listener);
+    ipcRenderer.on('ask-progress', listener);
     try {
-      return await ipcRenderer.invoke('kb-ask', id, question, history);
+      return await ipcRenderer.invoke('ask-question', runId, chatId, question, focus);
     } finally {
-      ipcRenderer.removeListener('kb-ask-progress', listener);
+      ipcRenderer.removeListener('ask-progress', listener);
     }
   },
-  kbAskStop: (id) => ipcRenderer.invoke('kb-ask-stop', id),
+  askStop: (runId) => ipcRenderer.invoke('ask-stop', runId),
 
   kbListTopics: () => ipcRenderer.invoke('kb-list-topics'),
   kbGetTopic: (id) => ipcRenderer.invoke('kb-get-topic', id),

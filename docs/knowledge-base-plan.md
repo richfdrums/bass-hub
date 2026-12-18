@@ -1,6 +1,6 @@
 # Knowledge Base Plan
 
-**Status: Phases 0 to 5 are built. Ask AI still needs a check on a real iPad, with a key saved there.**
+**Status: Phases 0 to 5 are done. Ask AI now works from every screen; its iPad check is still to do.**
 Written 2026-12-16.
 
 **Goal:** a new Knowledge Base area in Bass Hub. Give it YouTube videos and web articles, and AI
@@ -342,37 +342,65 @@ at the quote. Found and fixed while testing:
 Not tested: restoring a backup on the Mac while the queue runs (it stops the queue first, then
 restarts it).
 
-### Phase 5 — Ask AI
+### Phase 5 — Ask AI, across the whole app
 
-- [x] Chat panel with streaming answers and the same citations, on both devices
-      (`AskPanel.tsx`, run by `src/core/kb/ask.ts`)
-- [x] Find relevant points and articles with full-text search. No vector database unless this
-      proves too weak. Any word of the question may match; the 60 best points and the 3 best-matching
-      articles go with it
-- [x] Include your gear list, so "What do I own that works for strolling?" works
-- [x] Key storage on the iPad, with the key fields and Ask AI Model in its Settings
-      (`KeychainPlugin.swift`: this device only, never synced or in snapshots)
-- [x] Say when an answer is general knowledge and not from your library: a paragraph starting
-      "General knowledge:", and a note under any answer that cites nothing
+Ask AI started as a chat inside the Knowledge Base (built Dec 17, 2026, commit `05d3aa0`). On
+Dec 18 it was reworked into an assistant for the whole app, because the questions worth asking cross it:
+"I have a trip with Shawn this weekend to Port Royal on the Rappahannock. What are good
+strategies?" needs past trip notes, the forecast and tides for those days, the library, and recent
+fishing reports.
 
-**Conversations aren't saved** (decided Dec 17, 2026). One lasts while the app is open, across
-screens, until New chat. Snapshots replace the whole database, so saved chats would have been wiped
-on the iPad at each import.
+**Kept from the first version:** streaming answers with the library's citation chips, the
+"General knowledge:" paragraph, keys in each device's Keychain, the Ask AI Model in Settings on both
+devices, and the iPad calling providers with the web view's own fetch (`CapacitorWebFetch`), since
+CapacitorHttp's fetch doesn't stream.
 
-Streaming on the iPad: `CapacitorHttp` replaces `fetch` with one that returns a reply only once it's
-complete, so the AI clients there use the web view's own fetch (`CapacitorWebFetch`). Both providers
-accept requests from a page.
+**On every screen**
+- [x] An Ask AI button at the top of every screen opens the chat in a side panel over the screen
+- [x] The screen sets the focus, shown as a chip the user can widen to everything:
+      Dashboard is everything; Gear Catalog is the gear; Trips is the trips, or the trip that's open;
+      Knowledge Base is the library, or the topic that's open
+- [x] The focus decides what goes with the first question; the tools below can reach anything else
 
-**Tested (Dec 17, 2026)** on the Mac, in a scratch copy with a copy of the library (Strolling only),
-asking DeepSeek V4.1 Flash: "What do I own that works for strolling?" streamed a cited answer that
-matched the rod and leaders and named what's missing, for under $0.001. A follow-up ("Which of those
-parts do I already own?") resolved "those", kept general advice in its own paragraph, and the
-citations play the video or open the article. Stop keeps the partial answer; New chat clears it.
+**The model looks things up** (tool calls, both providers)
+- [x] Your data: search trips and their notes, search the library (points and articles, with
+      citations), list gear
+- [x] Conditions for a place and dates: find the place (Open-Meteo geocoding), the forecast
+      (Open-Meteo, up to 16 days ahead) and tide predictions from the nearest NOAA station
+- [x] The web, for recent fishing reports and current conditions. The model decides when, at most
+      3 searches per question. Anthropic models use Anthropic's web search; OpenRouter models a
+      search tool run through OpenRouter's web plugin (Exa)
+- [x] Each answer shows what was looked up, and its cost including searches
 
-**Not tested yet:** the iPad. It builds, but the simulator wasn't available, and a real answer
-needs a key saved on the iPad. To check: Settings → AI on the iPad, save a key and pick the Ask AI
-model, then ask a question. If the answer appears all at once instead of streaming, or fails to
-connect, the web view's fetch isn't being used.
+**Answers say where things came from**
+- [x] Library facts keep the citation chips; web facts link to the page; forecast and tide figures
+      give the place and the date they were fetched; general knowledge stays in its own paragraph
+
+**Saved chats** (decided Dec 18, 2026, reversing the Dec 17 decision not to save them)
+- [x] Chats are saved, with a history list to reopen, continue or delete them
+- [x] Each device keeps its own chats, and snapshots carry them both ways: an import merges the
+      other device's chats in instead of replacing the database's copy. The newer copy of a chat
+      wins; a deleted chat leaves a marker so an import doesn't bring it back
+- [x] Each answer stores the facts it cited, so it still shows its chips after a video is read
+      again and its points are replaced
+- [x] A long chat sends only its recent turns back to the model, to cap the cost of follow-ups
+
+**Done when:** the Port Royal question, asked from the Dashboard, gives an answer that uses the
+weekend's forecast and tides, past trip notes if there are any, and recent reports, says which is
+which, and is still there after a restart.
+
+**Tested on the Mac (Dec 18, 2026, scratch copy of the real data):**
+- The Port Royal question from the Dashboard, with DeepSeek V4.1 Flash: 10 lookups (trips, the
+  place, the weekend's forecast and Port Royal tides, the library, 2 web searches), an answer that
+  used them all, kept the forecast, the reports (linked) and general knowledge apart, and named
+  both earlier Port Royal trips with Shawn. 46.5k tokens in, $0.022
+- A follow-up in the same chat ("Shawn will be in a kayak") reused the answer and looked up only
+  3 more things
+- Claude Sonnet through OpenRouter: 6 lookups, 5 web pages, $0.11
+- From an open trip, the focus chip names the trip and the answer stays on it
+- Chats were still listed after a restart; the merge rules (newer copy wins, both sides' messages
+  kept, deletions carried over, new chats added) were checked on two copies of the database
+- Not yet checked: an Anthropic key (Anthropic's own web search), and the iPad
 
 ---
 
@@ -396,7 +424,7 @@ connect, the web view's fetch isn't being used.
 
 - Importing on the iPad, or running the Mac as a server for it
 - Your own notes on topics. Trips already have a notes field
-- Merging iPad and Mac changes
+- Merging iPad and Mac changes, other than Ask AI chats
 - Saving video clips or still frames
 - Transcribing videos that have no captions
 - Checking channels for new videos automatically

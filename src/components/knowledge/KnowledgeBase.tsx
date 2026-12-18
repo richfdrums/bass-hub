@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import type { KbQueueState, KbTopicSummary } from '../../shared/kb';
-import AskPanel from './AskPanel';
 import ImportDialog from './ImportDialog';
+import { useDetailFocus } from '../ask/focus';
 import QueuePanel from './QueuePanel';
 import ReviewScreen from './ReviewScreen';
 import TopicArticle from './TopicArticle';
@@ -18,9 +18,11 @@ const KnowledgeBase = ({ onOpenSettings }: Props) => {
     const [openId, setOpenId] = useState<number | null>(null);
     const [reviewing, setReviewing] = useState(false);
     const [importing, setImporting] = useState(false);
-    const [asking, setAsking] = useState(false);
     const [queue, setQueue] = useState<KbQueueState | null>(null);
     const api = importApi();
+    const openTopic = topics?.find((t) => t.id === openId);
+    // Ask AI, opened while a topic is shown, starts from that topic.
+    useDetailFocus(openTopic ? { kind: 'topic', id: openTopic.id, label: openTopic.name } : null);
 
     const load = useCallback(async () => {
         try {
@@ -61,7 +63,6 @@ const KnowledgeBase = ({ onOpenSettings }: Props) => {
     const open = (id: number) => {
         setImporting(false);
         setReviewing(false);
-        setAsking(false);
         setOpenId(id);
     };
 
@@ -83,14 +84,6 @@ const KnowledgeBase = ({ onOpenSettings }: Props) => {
                 onOpenSettings={onOpenSettings}
             />
         );
-    } else if (asking) {
-        view = (
-            <AskPanel
-                topicNames={(topics ?? []).filter((t) => t.hasArticle).map((t) => t.name)}
-                onBack={() => setAsking(false)}
-                onOpenSettings={onOpenSettings}
-            />
-        );
     } else if (reviewing) {
         view = <ReviewScreen onBack={() => setReviewing(false)} onFiled={reloadAll} />;
     } else if (topics) {
@@ -100,7 +93,6 @@ const KnowledgeBase = ({ onOpenSettings }: Props) => {
                 canImport={api !== null}
                 onOpen={open}
                 onImport={() => setImporting(true)}
-                onAsk={() => setAsking(true)}
                 queuePanel={
                     queue && <QueuePanel queue={queue} onReview={() => setReviewing(true)} onOpenSettings={onOpenSettings} />
                 }

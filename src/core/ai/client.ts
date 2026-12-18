@@ -34,6 +34,60 @@ export interface AiReply {
   cost: number | null;
 }
 
+/** A function the model may call. `parameters` is a JSON Schema object. */
+export interface AiTool {
+  name: string;
+  description: string;
+  parameters: Record<string, unknown>;
+}
+
+export interface AiToolCall {
+  id: string;
+  name: string;
+  input: Record<string, unknown>;
+}
+
+/** One turn of a conversation that uses tools, in terms that don't depend on the provider. */
+export type AiTurn =
+  | { role: 'user'; content: string }
+  /** `raw` is the provider's own form of the turn, sent back as it came. */
+  | { role: 'assistant'; content: string; toolCalls: AiToolCall[]; raw?: unknown }
+  | { role: 'tool'; results: { id: string; content: string }[] };
+
+export interface AiChatRequest {
+  system: string;
+  messages: AiTurn[];
+  tools: AiTool[];
+  /** Lets an Anthropic model search the web itself, at most this many times. */
+  webSearches?: number;
+  maxTokens: number;
+  onText?: (text: string) => void;
+  signal?: AbortSignal;
+}
+
+/** A page the reply drew on. */
+export interface AiWebSource {
+  url: string;
+  title: string;
+}
+
+/** One reply in a conversation that uses tools: text, calls for tools, or both. */
+export interface AiChatReply extends AiReply {
+  toolCalls: AiToolCall[];
+  /** The reply as the provider gave it, to send back with the tool results. */
+  raw: unknown;
+  /** The reply stopped partway and wants to be sent back to carry on (Anthropic's pause_turn). */
+  paused: boolean;
+  web: AiWebSource[];
+}
+
+/** What a web search found, written up for the model that asked. */
+export interface AiSearchResult {
+  text: string;
+  sources: AiWebSource[];
+  cost: number | null;
+}
+
 /** The fetch a client sends its requests with. */
 export type Fetch = typeof fetch;
 
@@ -42,6 +96,10 @@ export interface AiClient {
   checkKey(): Promise<void>;
   listModels(): Promise<AiModelInfo[]>;
   complete(model: string, request: AiRequest): Promise<AiReply>;
+  /** One step of a conversation where the model may call tools. */
+  chat(model: string, request: AiChatRequest): Promise<AiChatReply>;
+  /** Searches the web and writes up what it found. OpenRouter only. */
+  searchWeb?(model: string, query: string, signal?: AbortSignal): Promise<AiSearchResult>;
 }
 
 /** Where a device keeps its API keys. Never the database: snapshots would carry them. */

@@ -5,11 +5,20 @@
 import { AI_PROVIDERS, AI_TASKS, parseModelChoice, type AiApi, type AiProvider, type AiResult, type AiTask } from '../../shared/ai';
 import { settings } from '../db';
 import { anthropicClient } from './anthropic';
-import { AiError, type AiClient, type AiKeyStore, type AiReply, type AiRequest, type Fetch } from './client';
+import {
+  AiError,
+  type AiChatReply, type AiChatRequest, type AiClient, type AiKeyStore, type AiReply, type AiRequest, type AiSearchResult, type Fetch,
+} from './client';
 import { openRouterClient } from './openrouter';
 
 export interface Ai extends AiApi {
   run(task: AiTask, request: AiRequest): Promise<AiReply>;
+  /** One step of a conversation where the model may call tools. */
+  chat(task: AiTask, request: AiChatRequest): Promise<AiChatReply>;
+  /** The provider chosen for a task. */
+  provider(task: AiTask): Promise<AiProvider>;
+  /** A web search through OpenRouter, written up by the task's model. */
+  searchWeb(task: AiTask, query: string, signal?: AbortSignal): Promise<AiSearchResult>;
 }
 
 const CLIENTS: Record<AiProvider, (apiKey: string, send?: Fetch) => AiClient> = {
@@ -39,9 +48,14 @@ export function createAi(keys: AiKeyStore, send?: Fetch): Ai {
     return CLIENTS[provider](key, send);
   }
 
+  async function choice(task: AiTask) {
+    const chosen = parseModelChoice(await settings.get(AI_TASKS[task].setting));
+    if (!chosen.model) throw new AiError(`No model is chosen for ${AI_TASKS[task].label}.`);
+    return chosen;
+  }
+
   async function run(task: AiTask, request: AiRequest): Promise<AiReply> {
-    const { provider, model } = parseModelChoice(await settings.get(AI_TASKS[task].setting));
-    if (!model) throw new AiError(`No model is chosen for ${AI_TASKS[task].label}.`);
+    const { provider, model } = await choice(task);
     return (await client(provider)).complete(model, request);
   }
 
@@ -58,6 +72,20 @@ export function createAi(keys: AiKeyStore, send?: Fetch): Ai {
 
   return {
     run,
+
+    async chat(task, request) {
+      const { provider, model } = await choice(task);
+      return (await client(provider)).chat(model, request);
+    },
+
+    provider: async (task) => (await choice(task)).provider,
+
+    async searchWeb(task, query, signal) {
+      const { provider, model } = await choice(task);
+      const search = (await client(provider)).searchWeb;
+      if (!search) throw new AiError('Web search here runs through OpenRouter.');
+      return search(model, query, signal);
+    },
 
     getAiKeyStatus: async () => ({
       openrouter: await hint('openrouter'),
