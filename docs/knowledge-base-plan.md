@@ -1,7 +1,6 @@
 # Knowledge Base Plan
 
-**Status: Phases 1 and 2 are done. Phase 3 works in the iPad simulator; the check on a real iPad is
-still open.**
+**Status: Phases 0 to 3 are done. Next is Phase 4.**
 Written 2026-12-16.
 
 **Goal:** a new Knowledge Base area in Bass Hub. Give it YouTube videos and web articles, and AI
@@ -222,7 +221,7 @@ Throwaway code, except for the prompts.
       about 3 s to start, even the second time. The build has only an ad-hoc signature and Gatekeeper
       rejects it, but it runs because a file the app writes itself gets no quarantine flag. So
       download it with `fetch`, never through Electron's download manager, which adds the flag
-- [ ] Play the sample video inline from 5:59 in the packaged Mac app and on a real iPad. **Mac done
+- [x] Play the sample video inline from 5:59 in the packaged Mac app and on a real iPad. **Mac done
       2026-12-17** in a throwaway packaged copy (Electron 39). A `file://` page, like the app's, gets
       error 153 every time, and so does a page on a custom `basshub://` scheme. Two fixes work: adding
       a `Referer` header to YouTube requests from the main process (the page stays on `file://`), or
@@ -235,7 +234,7 @@ Throwaway code, except for the prompts.
       over the docked player's video area, which loads the YouTube IFrame API page with
       `loadHTMLString` and a `https://basshub.app/` base URL. Nothing is fetched from that address;
       it only gives YouTube a web referrer. It played, seeked within a video and switched videos.
-      A real iPad is still to do
+      **Real iPad done 2026-12-17.**
 - [x] Confirm FTS5 works on the iPad. Checked in the iOS 27 simulator, not yet on a real iPad
 
 **Done when:** you've read the Strolling article and think it's worth having (yes, 2026-12-16), and
@@ -301,8 +300,9 @@ airplane mode.
 the import dialog read "16 gear items, 3 trips, 7 quick links and 1 Knowledge Base topic"; the
 topic list, tag filter and search ("keitech" finds Strolling, nonsense shows "Nothing matches.")
 worked; citations played and seeked; the player stayed aligned through the sidebar and rotation;
-closing it left the page where it was; and the Mac still plays in its iframe. Still to do on a real
-iPad: the same checks, plus airplane mode.
+closing it left the page where it was; and the Mac still plays in its iframe. On a real iPad
+(Dec 17, 2026), the snapshot imported, the article read well, citations played, and it opened
+in airplane mode.
 
 Restoring an iPad snapshot on the Mac also replaces the Mac's settings, including the three AI
 model choices. Keys stay in the Keychain, but the models must be picked again in Settings.
