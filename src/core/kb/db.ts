@@ -76,6 +76,18 @@ export const KB_SCHEMA = `
     PRIMARY KEY (topic_id, tag)
   );
 
+  -- The Mac's background import queue. A finished item is deleted.
+  CREATE TABLE IF NOT EXISTS kb_queue (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind TEXT NOT NULL,              -- 'video' (fetch and read) or 'write' (an article)
+    youtube_id TEXT,
+    topic_id INTEGER,
+    title TEXT,
+    state TEXT NOT NULL DEFAULT 'queued', -- 'queued', 'running' or 'failed'
+    error TEXT,
+    added_at DATETIME DEFAULT CURRENT_TIMESTAMP
+  );
+
   CREATE VIRTUAL TABLE IF NOT EXISTS kb_search USING fts5(title, body, tokenize = 'porter unicode61');
 
   CREATE TRIGGER IF NOT EXISTS kb_points_added AFTER INSERT ON kb_points BEGIN

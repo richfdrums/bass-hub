@@ -7,11 +7,21 @@ import type { KbExtraction, KbSuggestion, KbUsage, KbWriteResult } from '../../s
 import { AiError, type AiReply, type AiRequest } from '../ai/client';
 import type { Ai } from '../ai';
 import { inDescription, locateQuote, normalize, transcriptLines } from './captions';
-import { EXTRACT_SCHEMA, EXTRACT_SYSTEM, WRITE_SYSTEM, extractUser, writeUser } from './prompts';
+import {
+  ARTICLE_EXTRACT_SCHEMA, ARTICLE_EXTRACT_SYSTEM, EXTRACT_SCHEMA, EXTRACT_SYSTEM, WRITE_SYSTEM,
+  articleExtractUser, extractUser, writeUser,
+} from './prompts';
 import { gearBrands, pointCounts, saveExtraction, sources, topics, type NewPoint, type SavedExtraction } from './store';
 
 /** Replies need room: an extraction once took more than 24,000 tokens. */
 const MAX_TOKENS = 64_000;
+
+/**
+ * Reading is careful copying more than thinking. Left to itself, DeepSeek V4.1
+ * Flash on some OpenRouter hosts reasoned for over 40,000 tokens on a
+ * 20-minute video (4x the cost) and on the next one ran out of room.
+ */
+const EXTRACT_REASONING = 'low';
 
 interface RawPoint {
   type: string;
@@ -63,11 +73,18 @@ async function matchSuggestions(suggested: SavedExtraction['topics']): Promise<K
   return out;
 }
 
-async function describe(sourceId: number, title: string, saved: SavedExtraction, usage: KbUsage | null): Promise<KbExtraction> {
+async function describe(
+  source: { id: number; title: string; youtubeId: string | null; durationS: number | null },
+  saved: SavedExtraction,
+  usage: KbUsage | null
+): Promise<KbExtraction> {
+  const sourceId = source.id;
   const counts = await pointCounts(sourceId);
   return {
     sourceId,
-    title,
+    title: source.title,
+    youtubeId: source.youtubeId,
+    durationS: source.durationS,
     pointCount: counts.total,
     verifiedCount: counts.verified,
     usage,
@@ -76,10 +93,10 @@ async function describe(sourceId: number, title: string, saved: SavedExtraction,
   };
 }
 
-/** Extracts points from a video's saved captions, replacing earlier ones. */
+/** Extracts points from a source's saved text, replacing earlier ones. */
 export async function extractSource(ai: Ai, sourceId: number, signal?: AbortSignal): Promise<KbExtraction> {
   const video = await sources.video(sourceId);
-  if (!video) throw new AiError('That source is no longer in the library.');
+  if (!video) return extractArticle(ai, sourceId, signal);
   const context = {
     topics: (await topics.names()).map(({ name, aliases }) => ({ name, aliases })),
     brands: await gearBrands(),
@@ -96,6 +113,7 @@ export async function extractSource(ai: Ai, sourceId: number, signal?: AbortSign
     }],
     maxTokens: MAX_TOKENS,
     schema: EXTRACT_SCHEMA,
+    reasoning: EXTRACT_REASONING,
     signal,
   });
 
@@ -121,15 +139,70 @@ export async function extractSource(ai: Ai, sourceId: number, signal?: AbortSign
   const saved: SavedExtraction = { topics: raw.topics, tags: raw.tags, corrections: raw.corrections };
   const usage = usageOf(reply);
   await saveExtraction(sourceId, points, saved, usage, reply.model);
-  return describe(sourceId, video.title, saved, usage);
+  return describe(video, saved, usage);
+}
+
+interface RawArticlePoint {
+  type: string;
+  text: string;
+  quote: string;
+  paragraph: number;
+  unsure: string;
+}
+
+/** Extracts points from a web article's saved text. Its points have no time. */
+async function extractArticle(ai: Ai, sourceId: number, signal?: AbortSignal): Promise<KbExtraction> {
+  const article = await sources.article(sourceId);
+  if (!article) throw new AiError('That source is no longer in the library.');
+  const reply = await runWithRetry(ai, 'extract', {
+    system: ARTICLE_EXTRACT_SYSTEM,
+    messages: [{
+      role: 'user',
+      content: articleExtractUser(
+        { ...article, creator: article.creator ?? 'unknown', published: article.publishedAt ?? 'unknown' },
+        { topics: (await topics.names()).map(({ name, aliases }) => ({ name, aliases })) }
+      ),
+    }],
+    maxTokens: MAX_TOKENS,
+    schema: ARTICLE_EXTRACT_SCHEMA,
+    reasoning: EXTRACT_REASONING,
+    signal,
+  });
+
+  let raw: SavedExtraction & { points: RawArticlePoint[] };
+  try {
+    raw = JSON.parse(reply.text);
+  } catch {
+    throw new AiError('The extraction model sent a reply that isn’t valid data. Try again, or choose another model.');
+  }
+
+  const text = normalize(article.paragraphs.join(' '));
+  const points: NewPoint[] = raw.points.map((p) => {
+    const needle = normalize(p.quote);
+    return {
+      startS: null,
+      type: p.type,
+      text: p.text,
+      quote: p.quote,
+      verified: needle.length >= 12 && text.includes(needle),
+      unsure: p.unsure?.trim() || null,
+    };
+  });
+  const saved: SavedExtraction = { topics: raw.topics, tags: raw.tags, corrections: [] };
+  const usage = usageOf(reply);
+  await saveExtraction(sourceId, points, saved, usage, reply.model);
+  return describe({ id: article.id, title: article.title, youtubeId: null, durationS: null }, saved, usage);
 }
 
 /** The saved result of a source's last extraction. */
 export async function savedExtraction(sourceId: number): Promise<KbExtraction | null> {
-  const video = await sources.video(sourceId);
   const stored = await sources.extraction(sourceId);
-  if (!video || !stored) return null;
-  return describe(sourceId, video.title, stored.saved, stored.usage);
+  if (!stored) return null;
+  const video = await sources.video(sourceId);
+  if (video) return describe(video, stored.saved, stored.usage);
+  const article = await sources.article(sourceId);
+  if (!article) return null;
+  return describe({ id: article.id, title: article.title, youtubeId: null, durationS: null }, stored.saved, stored.usage);
 }
 
 /** Files a source's points under the topics you confirmed. Returns their IDs. */

@@ -124,19 +124,33 @@ ipcMain.handle('list-ai-models', (_event, provider) => ai.listAiModels(provider)
 ipcMain.handle('test-ai-model', (_event, task) => ai.testAiModel(task));
 
 // Knowledge Base. Reading is shared with the iPad; importing is Mac only.
-const kb = createImporter(ai);
+// The background queue tells every window when it moves, so lists can refresh.
+const { api: kb, queue: kbQueue } = createImporter(ai, () => {
+  for (const window of BrowserWindow.getAllWindows()) window.webContents.send('kb-queue-changed');
+});
 ipcMain.handle('kb-list-topics', () => backend.kbListTopics());
 ipcMain.handle('kb-get-topic', (_event, id) => backend.kbGetTopic(id));
 ipcMain.handle('kb-search', (_event, query) => backend.kbSearch(query));
 ipcMain.handle('kb-ytdlp-status', () => kb.kbYtdlpStatus());
 ipcMain.handle('kb-ytdlp-install', () => kb.kbYtdlpInstall());
 ipcMain.handle('kb-fetch-video', (_event, url) => kb.kbFetchVideo(url));
+ipcMain.handle('kb-fetch-article', (_event, url) => kb.kbFetchArticle(url));
 ipcMain.handle('kb-extract', (_event, sourceId) => kb.kbExtract(sourceId));
 ipcMain.handle('kb-get-extraction', (_event, sourceId) => kb.kbGetExtraction(sourceId));
 ipcMain.handle('kb-add-to-topics', (_event, sourceId, chosen) => kb.kbAddToTopics(sourceId, chosen));
 ipcMain.handle('kb-write-topic', (_event, topicId) => kb.kbWriteTopic(topicId));
 ipcMain.handle('kb-restore-previous', (_event, topicId) => kb.kbRestorePrevious(topicId));
 ipcMain.handle('kb-cancel', () => kb.kbCancel());
+ipcMain.handle('kb-list-videos', (_event, url) => kb.kbListVideos(url));
+ipcMain.handle('kb-queue', () => kb.kbQueue());
+ipcMain.handle('kb-queue-videos', (_event, videos) => kb.kbQueueVideos(videos));
+ipcMain.handle('kb-queue-writes', (_event, topics) => kb.kbQueueWrites(topics));
+ipcMain.handle('kb-queue-remove', (_event, id) => kb.kbQueueRemove(id));
+ipcMain.handle('kb-queue-clear', () => kb.kbQueueClear());
+ipcMain.handle('kb-queue-retry', (_event, id) => kb.kbQueueRetry(id));
+ipcMain.handle('kb-queue-pause', (_event, paused) => kb.kbQueuePause(paused));
+ipcMain.handle('kb-pending-review', () => kb.kbPendingReview());
+ipcMain.handle('kb-discard-source', (_event, sourceId) => kb.kbDiscardSource(sourceId));
 
 /**
  * YouTube's embedded player refuses to play without a web address as the
@@ -217,11 +231,13 @@ ipcMain.handle('import-database', async (event) => {
         // Close first: copying over a file with an open handle is undefined
         // behaviour. Then reopen in place, because after app.relaunch() macOS
         // kills the new copy's window process along with the old app.
+        await kbQueue.suspend();
         await platform().db.close?.();
         try {
           fs.copyFileSync(backupPath, dbPath);
         } finally {
           await openDatabase();
+          await kbQueue.start();
         }
         for (const window of BrowserWindow.getAllWindows()) window.webContents.reload();
         return { success: true };
@@ -237,6 +253,8 @@ ipcMain.handle('import-database', async (event) => {
 app.whenReady().then(async () => {
   // Before any window can issue an IPC call.
   await openDatabase();
+  // Carries on with any imports left queued when the app last quit.
+  await kbQueue.start();
 
   allowYouTubeEmbeds();
   createWindow();

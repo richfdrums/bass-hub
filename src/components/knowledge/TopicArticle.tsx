@@ -42,6 +42,12 @@ const TopicArticle = ({ topicId, onBack, onOpenSettings }: Props) => {
     }, [busy]);
 
     const onCite = useCallback((point: KbPoint, source: KbSource) => {
+        if (source.type === 'article') {
+            // Opens the page scrolled to the quote, where the browser can find it.
+            const fragment = point.verified && point.quote ? `#:~:text=${encodeURIComponent(point.quote)}` : '';
+            window.open(`${source.url}${fragment}`, '_blank', 'noopener');
+            return;
+        }
         if (point.startS === null || !source.youtubeId) {
             // From the description: show it in the source list.
             setOpenSource(source.id);
@@ -177,7 +183,7 @@ const TopicArticle = ({ topicId, onBack, onOpenSettings }: Props) => {
                                         </button>
                                     )}
                                     <a className="kb-link-btn" href={s.url} target="_blank" rel="noopener noreferrer">
-                                        Open on YouTube
+                                        {s.type === 'article' ? 'Open the article' : 'Open on YouTube'}
                                     </a>
                                     {s.description && (
                                         <button
@@ -195,7 +201,7 @@ const TopicArticle = ({ topicId, onBack, onOpenSettings }: Props) => {
                 </ol>
                 <p className="kb-meta">
                     A “?” after a time means its quote wasn’t found in the captions, so the moment may be off. “desc” points come
-                    from the video’s description.
+                    from the video’s description, and “web” points from an article, which opens at the quote.
                 </p>
             </section>
         </div>

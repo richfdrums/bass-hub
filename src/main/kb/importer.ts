@@ -2,14 +2,25 @@
 // step runs at a time, and kbCancel stops it.
 
 import type { Ai } from '../../core/ai';
+import { articleUrl, fetchArticle } from '../../core/kb/article';
 import { AiError } from '../../core/ai/client';
 import { addToTopics, extractSource, savedExtraction, writeTopic } from '../../core/kb/pipeline';
-import { sources, topics } from '../../core/kb/store';
-import type { KbErrorCode, KbResult, KnowledgeImportApi } from '../../shared/kb';
-import { FetchError, fetchVideo, youtubeId } from './youtube';
-import { YtdlpError, installYtdlp, ytdlpStatus } from './ytdlp';
+import { awaitingReview, discardSource, queue as queueTable, sources, topics, videoStates } from '../../core/kb/store';
+import type { KbExtraction, KbResult, KnowledgeImportApi } from '../../shared/kb';
+import { failure } from './errors';
+import { createQueue, type ImportQueue } from './queue';
+import { FetchError, fetchVideo, listAddress, listVideos, youtubeId } from './youtube';
+import { installYtdlp, ytdlpStatus } from './ytdlp';
 
-export function createImporter(ai: Ai): KnowledgeImportApi {
+/** Everything but kbOnQueueChange, which the preload builds from the event. */
+export type MainImportApi = Omit<KnowledgeImportApi, 'kbOnQueueChange'>;
+
+/**
+ * Builds the import API and its background queue. `notify` is called
+ * whenever the queue changes, so the page can refresh.
+ */
+export function createImporter(ai: Ai, notify: () => void): { api: MainImportApi; queue: ImportQueue } {
+  const queue = createQueue(ai, notify);
   let running: AbortController | null = null;
 
   /** Runs one step with a fresh cancel signal and reports any failure as a result. */
@@ -36,7 +47,7 @@ export function createImporter(ai: Ai): KnowledgeImportApi {
     }
   }
 
-  return {
+  const api: MainImportApi = {
     kbYtdlpStatus: () => ytdlpStatus(),
 
     kbYtdlpInstall: () => step(() => installYtdlp()),
@@ -58,6 +69,24 @@ export function createImporter(ai: Ai): KnowledgeImportApi {
         const video = await fetchVideo(id, signal);
         const sourceId = await sources.addVideo(video);
         return { sourceId, title: video.title, status: 'fetched' as const };
+      }),
+
+    kbFetchArticle: (url) =>
+      step(async (signal) => {
+        const address = articleUrl(url);
+        if (!address) throw new FetchError('not-article', 'That isn’t a web address.');
+        const existing = await sources.byUrl(address);
+        if (existing && existing.status === 'done') {
+          const names = await sources.topicNames(existing.id);
+          throw Object.assign(
+            new FetchError('exists', `Already imported${names.length ? `, under ${names.join(', ')}` : ''}.`),
+            { sourceId: existing.id }
+          );
+        }
+        if (existing) return { sourceId: existing.id, title: existing.title, status: existing.status, videos: [] };
+        const article = await fetchArticle(address, signal);
+        const sourceId = await sources.addArticle(article);
+        return { sourceId, title: article.title, status: 'fetched' as const, videos: article.videos };
       }),
 
     kbExtract: (sourceId) => step((signal) => extractSource(ai, sourceId, signal)),
@@ -83,21 +112,68 @@ export function createImporter(ai: Ai): KnowledgeImportApi {
     async kbCancel() {
       running?.abort();
     },
-  };
-}
 
-function failure(err: unknown): KbResult<never> {
-  if (err instanceof FetchError) {
-    const sourceId = (err as FetchError & { sourceId?: number }).sourceId;
-    return sourceId ? { ok: false, code: err.code, message: err.message, sourceId } : { ok: false, code: err.code, message: err.message };
-  }
-  if (err instanceof YtdlpError) return { ok: false, code: 'ytdlp', message: err.message };
-  if (err instanceof AiError) {
-    let code: KbErrorCode = 'failed';
-    if (/^No .* API key is saved/.test(err.message)) code = 'no-key';
-    else if (/^No model is chosen/.test(err.message)) code = 'no-model';
-    return { ok: false, code, message: err.message };
-  }
-  console.error('Knowledge base step failed:', err);
-  return { ok: false, code: 'failed', message: `Something went wrong: ${err instanceof Error ? err.message : String(err)}` };
+    kbListVideos: (url) =>
+      step(async (signal) => {
+        const address = listAddress(url);
+        if (!address) throw new FetchError('not-youtube', 'That isn’t a YouTube channel or playlist link.');
+        const list = await listVideos(address, signal);
+        const states = await videoStates(list.videos.map((v) => v.youtubeId));
+        return { ...list, videos: list.videos.map((v) => ({ ...v, state: states.get(v.youtubeId) ?? null })) };
+      }),
+
+    kbQueue: () => queue.state(),
+
+    async kbQueueVideos(videos) {
+      const added = await queueTable.addVideos(videos);
+      queue.kick();
+      return { ...(await queue.state()), added };
+    },
+
+    async kbQueueWrites(list) {
+      await queueTable.addWrites(list);
+      queue.kick();
+      return queue.state();
+    },
+
+    async kbQueueRemove(id) {
+      await queue.remove(id);
+      queue.kick();
+      return queue.state();
+    },
+
+    async kbQueueClear() {
+      await queueTable.clearWaiting();
+      queue.kick();
+      return queue.state();
+    },
+
+    async kbQueueRetry(id) {
+      await queueTable.setState(id, 'queued');
+      queue.kick();
+      return queue.state();
+    },
+
+    async kbQueuePause(paused) {
+      await queue.pause(paused);
+      return queue.state();
+    },
+
+    async kbPendingReview() {
+      const out: KbExtraction[] = [];
+      for (const id of await awaitingReview()) {
+        const saved = await savedExtraction(id);
+        if (saved) out.push(saved);
+      }
+      return out;
+    },
+
+    kbDiscardSource: (sourceId) =>
+      quick(async () => {
+        if (!(await discardSource(sourceId))) throw new AiError('This source is already filed under a topic.');
+        return null;
+      }),
+  };
+
+  return { api, queue };
 }

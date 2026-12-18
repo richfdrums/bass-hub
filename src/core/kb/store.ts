@@ -2,6 +2,7 @@
 
 import { platform } from '../platform';
 import type { KbPoint, KbSource, KbSourceStatus, KbTopic, KbTopicSummary, KbUsage } from '../../shared/kb';
+import type { NewArticle } from './article';
 import type { CaptionWord } from './captions';
 
 const db = () => platform().db;
@@ -36,6 +37,18 @@ export interface NewVideo {
 export interface StoredVideo extends NewVideo {
   id: number;
   status: KbSourceStatus;
+}
+
+/** A web article with everything the extract step needs. */
+export interface StoredArticle {
+  id: number;
+  status: KbSourceStatus;
+  url: string;
+  title: string;
+  creator: string | null;
+  publishedAt: string | null;
+  description: string;
+  paragraphs: string[];
 }
 
 /** The last extraction's suggestions, kept until you confirm the topics. */
@@ -97,6 +110,36 @@ export const sources = {
       ]
     );
     return result.lastInsertRowid;
+  },
+
+  byUrl: (url: string) =>
+    db().get<SourceRow>('SELECT * FROM kb_sources WHERE url = ?', [url]).then((r) => r && toSource(r)),
+
+  async addArticle(article: NewArticle): Promise<number> {
+    const result = await db().run(
+      `INSERT INTO kb_sources (type, url, title, creator, published_at, description, content, status)
+       VALUES ('article', ?, ?, ?, ?, ?, ?, 'fetched')`,
+      [
+        article.url, article.title, article.creator, article.publishedAt, article.description,
+        JSON.stringify({ paragraphs: article.paragraphs, videos: article.videos }),
+      ]
+    );
+    return result.lastInsertRowid;
+  },
+
+  async article(id: number): Promise<StoredArticle | null> {
+    const row = await db().get<SourceRow>('SELECT * FROM kb_sources WHERE id = ?', [id]);
+    if (!row || row.type !== 'article') return null;
+    return {
+      id: row.id,
+      status: row.status,
+      url: row.url,
+      title: row.title || row.url,
+      creator: row.creator,
+      publishedAt: row.published_at,
+      description: row.description ?? '',
+      paragraphs: json<{ paragraphs: string[] }>(row.content, { paragraphs: [] }).paragraphs,
+    };
   },
 
   async video(id: number): Promise<StoredVideo | null> {
@@ -360,6 +403,110 @@ export function mergeNames(current: string[], added: string[], own: string): str
     }
   }
   return out;
+}
+
+// ------------------------------------------------------------------ Queue
+
+export interface QueueRow {
+  id: number;
+  kind: 'video' | 'write';
+  youtube_id: string | null;
+  topic_id: number | null;
+  title: string | null;
+  state: 'queued' | 'running' | 'failed';
+  error: string | null;
+}
+
+export const queue = {
+  list: () => db().all<QueueRow>('SELECT * FROM kb_queue ORDER BY id'),
+
+  /** The next item to run. Videos go first, so articles are written from everything read. */
+  next: () =>
+    db().get<QueueRow>(
+      "SELECT * FROM kb_queue WHERE state = 'queued' ORDER BY kind = 'write', id LIMIT 1"
+    ),
+
+  /** Adds videos that aren't in the library or the queue yet. Returns how many were added. */
+  async addVideos(videos: { youtubeId: string; title: string }[]): Promise<number> {
+    let added = 0;
+    await db().transaction(async () => {
+      for (const v of videos) {
+        const known = await db().get<{ n: number }>(
+          `SELECT (SELECT COUNT(*) FROM kb_sources WHERE youtube_id = ? AND status <> 'fetched')
+                + (SELECT COUNT(*) FROM kb_queue WHERE youtube_id = ?) AS n`,
+          [v.youtubeId, v.youtubeId]
+        );
+        if (known?.n) continue;
+        await db().run("INSERT INTO kb_queue (kind, youtube_id, title) VALUES ('video', ?, ?)", [v.youtubeId, v.title]);
+        added += 1;
+      }
+    });
+    return added;
+  },
+
+  /** Adds articles to write, skipping topics already waiting. */
+  async addWrites(topicList: { id: number; name: string }[]): Promise<void> {
+    await db().transaction(async () => {
+      for (const t of topicList) {
+        const waiting = await db().get<{ id: number }>(
+          "SELECT id FROM kb_queue WHERE kind = 'write' AND topic_id = ? AND state = 'queued'",
+          [t.id]
+        );
+        if (!waiting) await db().run("INSERT INTO kb_queue (kind, topic_id, title) VALUES ('write', ?, ?)", [t.id, t.name]);
+      }
+    });
+  },
+
+  setState: (id: number, state: QueueRow['state'], error: string | null = null) =>
+    db().run('UPDATE kb_queue SET state = ?, error = ? WHERE id = ?', [state, error, id]),
+
+  remove: (id: number) => db().run('DELETE FROM kb_queue WHERE id = ?', [id]),
+
+  clearWaiting: () => db().run("DELETE FROM kb_queue WHERE state <> 'running'"),
+
+  /** After a restart nothing is running, so whatever was is queued again. */
+  requeueRunning: () => db().run("UPDATE kb_queue SET state = 'queued' WHERE state = 'running'"),
+};
+
+/** Where each of these videos already is: imported, waiting for review, or queued. */
+export async function videoStates(youtubeIds: string[]): Promise<Map<string, 'imported' | 'review' | 'queued'>> {
+  const states = new Map<string, 'imported' | 'review' | 'queued'>();
+  if (!youtubeIds.length) return states;
+  const marks = youtubeIds.map(() => '?').join(',');
+  const queued = await db().all<{ youtube_id: string }>(`SELECT youtube_id FROM kb_queue WHERE youtube_id IN (${marks})`, youtubeIds);
+  for (const r of queued) states.set(r.youtube_id, 'queued');
+  const known = await db().all<{ youtube_id: string; status: KbSourceStatus }>(
+    `SELECT youtube_id, status FROM kb_sources WHERE youtube_id IN (${marks})`,
+    youtubeIds
+  );
+  for (const r of known) {
+    if (r.status === 'done') states.set(r.youtube_id, 'imported');
+    else if (r.status === 'extracted') states.set(r.youtube_id, 'review');
+  }
+  return states;
+}
+
+/** Sources read and waiting for their topics, oldest first. */
+export const awaitingReview = () =>
+  db()
+    .all<{ id: number }>("SELECT id FROM kb_sources WHERE status = 'extracted' ORDER BY created_at, id")
+    .then((rows) => rows.map((r) => r.id));
+
+/**
+ * Deletes a source that isn't filed under a topic. Its points and their
+ * search entries go with it.
+ */
+export async function discardSource(id: number): Promise<boolean> {
+  const filed = await db().get<{ n: number }>(
+    'SELECT COUNT(*) AS n FROM kb_topic_points tp JOIN kb_points p ON p.id = tp.point_id WHERE p.source_id = ?',
+    [id]
+  );
+  if (filed?.n) return false;
+  await db().transaction(async () => {
+    await db().run('DELETE FROM kb_points WHERE source_id = ?', [id]);
+    await db().run('DELETE FROM kb_sources WHERE id = ?', [id]);
+  });
+  return true;
 }
 
 // ----------------------------------------------------------------- Search

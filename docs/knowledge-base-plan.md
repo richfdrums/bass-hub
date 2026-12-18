@@ -1,6 +1,6 @@
 # Knowledge Base Plan
 
-**Status: Phases 0 to 3 are done. Next is Phase 4.**
+**Status: Phases 0 to 4 are done. Next is Phase 5, Ask AI.**
 Written 2026-12-16.
 
 **Goal:** a new Knowledge Base area in Bass Hub. Give it YouTube videos and web articles, and AI
@@ -310,14 +310,37 @@ model choices. Keys stay in the Keychain, but the models must be picked again in
 
 ### Phase 4 — Bulk import and web articles
 
-- [ ] Playlist and channel picker: thumbnails, lengths, search, "already imported" marks
-- [ ] An import queue that runs one at a time, survives a restart and can be cancelled
-- [ ] Review suggested topics for the whole batch on one screen
-- [ ] Web articles by URL. If a post embeds a video, offer to import the video instead (at least one
-      recent Tactical Bassin post appears to match a video of theirs)
+- [x] Playlist and channel picker: thumbnails, lengths, search, "already imported" marks. A channel
+      lists its Videos tab, up to the latest 500 (about 10 s)
+- [x] An import queue that runs one at a time, survives a restart and can be cancelled. It lives in
+      `kb_queue`; `src/main/kb/queue.ts` runs it in the main process and tells the page when it moves
+- [x] Review suggested topics for the whole batch on one screen. Videos that suggest the same topic
+      are filed together, and each article is then written once, in the queue
+- [x] Web articles by URL (`src/core/kb/article.ts`). If a post embeds a video, offer to import the
+      video instead. Article citations show as "web" and open the page at the quote
 
 **Done when:** you can pick 10 videos from a channel, leave it running, and come back to one review
 screen.
+
+**Tested (Dec 17, 2026)** in a scratch copy of the Mac app, with 3 videos (not 10, to keep the cost
+down) picked from the Tactical Bassin channel. They were read in the background through two
+restarts, filed together under "Winter bass fishing" from the review screen, and written into one
+article citing all three ($0.04 to read, $0.09 to write with Claude Sonnet 5.5). Pause, Resume,
+Remove, Clear, Stop and Retry worked. The matching blog post offered its video, reported it as
+already imported, then imported as an article (20 facts, $0.003); its "web" citations open the post
+at the quote. Found and fixed while testing:
+
+- **YouTube rate-limits captions.** Its automatic "en" track is a machine translation that it
+  throttles hard (HTTP 429), which failed whole fetches. Videos now fetch "en-orig", plus a
+  creator-written track only when one exists. A 429 is reported as such, and the queue waits and
+  retries (2 minutes, doubling to 30) instead of failing the item.
+- **Reasoning ran away.** DeepSeek V4.1 Flash reasons by default, and on some OpenRouter hosts it
+  spent 57,000 output tokens on one video (4x the cost) and hit the length limit on the next.
+  Reading now asks OpenRouter for low reasoning effort: about $0.013 per video, quotes still verified.
+- A blog's front page was read as one article; pages with several posts are now refused.
+
+Not tested: restoring a backup on the Mac while the queue runs (it stops the queue first, then
+restarts it).
 
 ### Phase 5 — Ask AI
 
@@ -341,6 +364,7 @@ provider allows browser requests. If not, show the whole answer at once.
 | **Articles read like generic AI summaries** | Phase 0 tests this first. Points keep specifics such as sizes, weights, depths and colors |
 | **YouTube won't play inside the app** (error 153). It requires a web address as the referrer, and neither packaged app has one | Solved in the simulator. The Mac adds a `Referer` header in `main.js`; the iPad plays in a native web view whose page has a `https://` base URL (`YouTubePlayerPlugin.swift`). Fallback on both: open YouTube at the timestamp |
 | **YouTube changes break imports** | Update button. Everything already imported keeps working, because the text is stored |
+| **YouTube rate-limits caption downloads** (seen in Phase 4) | Only the original caption track is fetched, videos are spaced out, and the queue backs off on HTTP 429 |
 | **YouTube's terms** may not allow tools like yt-dlp | Personal use, captions only, no video downloads, one import at a time |
 | **Large imports cost more than expected** | Show tokens and cost per import. Confirm before a batch |
 | **Near-duplicate topics** ("Strolling", "Moping") | Suggestions prefer existing topics and their other names. Topics can be merged |

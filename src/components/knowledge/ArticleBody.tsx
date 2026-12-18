@@ -43,7 +43,7 @@ const ArticleBody = ({ markdown, points, sources, onCite }: Props) => {
                         {cited.map((point) => {
                             const source = sourceById.get(point.sourceId);
                             if (!source) return null;
-                            const label = point.startS === null ? 'desc' : clock(point.startS);
+                            const label = point.startS !== null ? clock(point.startS) : source.type === 'article' ? 'web' : 'desc';
                             return (
                                 <button
                                     key={point.id}

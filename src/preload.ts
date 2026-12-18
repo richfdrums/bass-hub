@@ -43,12 +43,28 @@ const api: Api = {
   kbYtdlpStatus: () => ipcRenderer.invoke('kb-ytdlp-status'),
   kbYtdlpInstall: () => ipcRenderer.invoke('kb-ytdlp-install'),
   kbFetchVideo: (url) => ipcRenderer.invoke('kb-fetch-video', url),
+  kbFetchArticle: (url) => ipcRenderer.invoke('kb-fetch-article', url),
   kbExtract: (sourceId) => ipcRenderer.invoke('kb-extract', sourceId),
   kbGetExtraction: (sourceId) => ipcRenderer.invoke('kb-get-extraction', sourceId),
   kbAddToTopics: (sourceId, chosen) => ipcRenderer.invoke('kb-add-to-topics', sourceId, chosen),
   kbWriteTopic: (topicId) => ipcRenderer.invoke('kb-write-topic', topicId),
   kbRestorePrevious: (topicId) => ipcRenderer.invoke('kb-restore-previous', topicId),
   kbCancel: () => ipcRenderer.invoke('kb-cancel'),
+  kbListVideos: (url) => ipcRenderer.invoke('kb-list-videos', url),
+  kbQueue: () => ipcRenderer.invoke('kb-queue'),
+  kbQueueVideos: (videos) => ipcRenderer.invoke('kb-queue-videos', videos),
+  kbQueueWrites: (topics) => ipcRenderer.invoke('kb-queue-writes', topics),
+  kbQueueRemove: (id) => ipcRenderer.invoke('kb-queue-remove', id),
+  kbQueueClear: () => ipcRenderer.invoke('kb-queue-clear'),
+  kbQueueRetry: (id) => ipcRenderer.invoke('kb-queue-retry', id),
+  kbQueuePause: (paused) => ipcRenderer.invoke('kb-queue-pause', paused),
+  kbOnQueueChange: (callback) => {
+    const listener = () => callback();
+    ipcRenderer.on('kb-queue-changed', listener);
+    return () => ipcRenderer.removeListener('kb-queue-changed', listener);
+  },
+  kbPendingReview: () => ipcRenderer.invoke('kb-pending-review'),
+  kbDiscardSource: (sourceId) => ipcRenderer.invoke('kb-discard-source', sourceId),
 };
 
 contextBridge.exposeInMainWorld('fishingApi', api);

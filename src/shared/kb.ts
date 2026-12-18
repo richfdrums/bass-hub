@@ -76,6 +76,8 @@ export interface KbSuggestion {
 export interface KbExtraction {
   sourceId: number;
   title: string;
+  youtubeId: string | null;
+  durationS: number | null;
   pointCount: number;
   verifiedCount: number;
   usage: KbUsage | null;
@@ -92,12 +94,15 @@ export interface KbWriteResult {
 /** Why an import step failed, so the page can offer the right next step. */
 export type KbErrorCode =
   | 'not-youtube'
+  | 'not-article'
   | 'no-captions'
   | 'unavailable'
   | 'exists'
   | 'no-key'
   | 'no-model'
   | 'ytdlp'
+  /** YouTube answered 429 Too Many Requests: wait, then try again. */
+  | 'rate-limited'
   | 'cancelled'
   | 'failed';
 
@@ -114,6 +119,50 @@ export interface KbFetched {
 export interface KbYtdlpStatus {
   installed: boolean;
   version: string | null;
+}
+
+/** Where a listed video already is in the library. */
+export type KbVideoState = 'imported' | 'review' | 'queued' | null;
+
+export interface KbListedVideo {
+  youtubeId: string;
+  title: string;
+  durationS: number | null;
+  views: number | null;
+  state: KbVideoState;
+}
+
+/** The videos of a channel or playlist, newest first as YouTube lists them. */
+export interface KbVideoList {
+  title: string;
+  videos: KbListedVideo[];
+  /** The list was cut at the most Bass Hub fetches. */
+  capped: boolean;
+}
+
+export interface KbQueueItem {
+  id: number;
+  /** A video to fetch and read, or a topic whose article to write. */
+  kind: 'video' | 'write';
+  title: string;
+  youtubeId: string | null;
+  topicId: number | null;
+  state: 'queued' | 'running' | 'failed';
+  /** What the running item is doing now. */
+  step: string | null;
+  /** When the running item started, in ms since the epoch. */
+  startedAt: number | null;
+  error: string | null;
+}
+
+export interface KbQueueState {
+  items: KbQueueItem[];
+  /** Why the queue is stopped, or null while it runs. */
+  paused: string | null;
+  /** When YouTube limits requests, the queue waits until then (ms since the epoch). */
+  waitingUntil: number | null;
+  /** Videos read and waiting for you to confirm their topics. */
+  reviewCount: number;
 }
 
 /** Reading the library. Shared by both shells. */
@@ -135,6 +184,12 @@ export interface KnowledgeImportApi {
    * unfinished, in which case it is returned to carry on from.
    */
   kbFetchVideo(url: string): Promise<KbResult<KbFetched>>;
+  /**
+   * Saves a web article's text. Like kbFetchVideo, an imported page returns
+   * 'exists'. `videos` lists the YouTube videos the page embeds or links to,
+   * which may be better imported instead.
+   */
+  kbFetchArticle(url: string): Promise<KbResult<KbFetched & { videos: string[] }>>;
   /** Extracts points from the saved captions, replacing any earlier ones. */
   kbExtract(sourceId: number): Promise<KbResult<KbExtraction>>;
   /** The saved result of the last extraction, to carry on an unfinished import. */
@@ -146,6 +201,33 @@ export interface KnowledgeImportApi {
   kbRestorePrevious(topicId: number): Promise<KbResult<null>>;
   /** Stops the extraction or writing that is running. */
   kbCancel(): Promise<void>;
+
+  /** The videos of a channel or playlist link. */
+  kbListVideos(url: string): Promise<KbResult<KbVideoList>>;
+  /**
+   * The background queue. It runs one item at a time, is kept in the
+   * database so it carries on after a restart, and sends 'kb-queue-changed'
+   * whenever it moves.
+   */
+  kbQueue(): Promise<KbQueueState>;
+  /** Adds videos to read. Ones already imported, waiting or queued are skipped. */
+  kbQueueVideos(videos: { youtubeId: string; title: string }[]): Promise<KbQueueState & { added: number }>;
+  /** Adds articles to write. A topic already waiting to be written is skipped. */
+  kbQueueWrites(topics: { id: number; name: string }[]): Promise<KbQueueState>;
+  /** Removes an item, stopping it if it is running. */
+  kbQueueRemove(id: number): Promise<KbQueueState>;
+  /** Removes every item that hasn't started. */
+  kbQueueClear(): Promise<KbQueueState>;
+  /** Puts a failed item back in the queue. */
+  kbQueueRetry(id: number): Promise<KbQueueState>;
+  /** Stops after putting the running item back, or starts again. */
+  kbQueuePause(paused: boolean): Promise<KbQueueState>;
+  /** Calls back whenever the queue changes. Returns a function that stops it. */
+  kbOnQueueChange(callback: () => void): () => void;
+  /** Videos read and waiting for their topics, oldest first. */
+  kbPendingReview(): Promise<KbExtraction[]>;
+  /** Deletes a source that hasn't been filed under any topic yet. */
+  kbDiscardSource(sourceId: number): Promise<KbResult<null>>;
 }
 
 /** Where the iPad's native player goes: the video area, in the page's CSS pixels. */

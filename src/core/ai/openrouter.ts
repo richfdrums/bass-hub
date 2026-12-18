@@ -73,6 +73,7 @@ export function openRouterClient(apiKey: string): AiClient {
           max_tokens: request.maxTokens,
           stream: true,
           stream_options: { include_usage: true },
+          ...(request.reasoning && { reasoning: { effort: request.reasoning } }),
           ...(request.schema && {
             response_format: {
               type: 'json_schema',

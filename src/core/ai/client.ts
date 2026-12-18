@@ -14,6 +14,11 @@ export interface AiRequest {
   maxTokens: number;
   /** JSON Schema. When given, the reply text is JSON that follows it. */
   schema?: Record<string, unknown>;
+  /**
+   * How hard a model that reasons by default should think. Only OpenRouter
+   * uses it; models without reasoning ignore it.
+   */
+  reasoning?: 'low' | 'medium' | 'high';
   signal?: AbortSignal;
 }
 

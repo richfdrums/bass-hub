@@ -7,9 +7,11 @@ interface Props {
     canImport: boolean;
     onOpen: (id: number) => void;
     onImport: () => void;
+    /** The Mac's import queue, shown under the header. */
+    queuePanel?: React.ReactNode;
 }
 
-const TopicList = ({ topics, canImport, onOpen, onImport }: Props) => {
+const TopicList = ({ topics, canImport, onOpen, onImport, queuePanel }: Props) => {
     const [query, setQuery] = useState('');
     const [matches, setMatches] = useState<number[] | null>(null);
     const [tag, setTag] = useState<string | null>(null);
@@ -67,22 +69,24 @@ const TopicList = ({ topics, canImport, onOpen, onImport }: Props) => {
                             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2">
                                 <path d="M12 5v14M5 12h14" />
                             </svg>
-                            Import video
+                            Import
                         </button>
                     </div>
                 )}
             </div>
+
+            {queuePanel}
 
             {topics.length === 0 ? (
                 <div className="empty-state kb-empty">
                     <p>No topics yet.</p>
                     <p>
                         {canImport
-                            ? 'Import a YouTube video and Bass Hub turns it into topic articles that link back to the moment each fact is said.'
+                            ? 'Import YouTube videos, one at a time or a batch from a channel or playlist, and Bass Hub turns them into topic articles that link back to the moment each fact is said.'
                             : 'Import videos on the Mac, then bring them here with a snapshot.'}
                     </p>
                     {canImport && (
-                        <button className="btn-primary" onClick={onImport}>Import a video</button>
+                        <button className="btn-primary" onClick={onImport}>Import videos</button>
                     )}
                 </div>
             ) : (
