@@ -55,7 +55,15 @@ function youtubeIds($: cheerio.CheerioAPI, root: ReturnType<cheerio.CheerioAPI>)
   const ids: string[] = [];
   root.find('iframe[src], iframe[data-src], a[href], [data-video-id]').each((_, el) => {
     const $el = $(el);
-    const value = $el.attr('src') || $el.attr('data-src') || $el.attr('href') || '';
+    const raw = $el.attr('src') || $el.attr('data-src') || $el.attr('href') || '';
+    // Embed services such as Embedly carry the YouTube address URL-encoded:
+    // cdn.embedly.com/widgets/media.html?src=https%3A%2F%2Fwww.youtube.com%2Fembed%2F...
+    let value = raw;
+    try {
+      value = decodeURIComponent(raw);
+    } catch {
+      // Not valid percent-encoding: match it as it is.
+    }
     const id =
       value.match(/(?:youtube(?:-nocookie)?\.com\/(?:embed\/|watch\?v=|shorts\/|live\/)|youtu\.be\/)([\w-]{11})/)?.[1] ??
       ($el.attr('data-video-id')?.match(/^[\w-]{11}$/) ? $el.attr('data-video-id') : undefined);
