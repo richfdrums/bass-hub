@@ -19,6 +19,8 @@ export interface AiRequest {
    * uses it; models without reasoning ignore it.
    */
   reasoning?: 'low' | 'medium' | 'high';
+  /** Called with each piece of the reply as it arrives. */
+  onText?: (text: string) => void;
   signal?: AbortSignal;
 }
 
@@ -31,6 +33,9 @@ export interface AiReply {
   /** Dollars. Null when the provider doesn't report it. */
   cost: number | null;
 }
+
+/** The fetch a client sends its requests with. */
+export type Fetch = typeof fetch;
 
 export interface AiClient {
   /** Throws an AiError if the provider rejects the key. */

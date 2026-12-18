@@ -7,11 +7,12 @@ interface Props {
     canImport: boolean;
     onOpen: (id: number) => void;
     onImport: () => void;
+    onAsk: () => void;
     /** The Mac's import queue, shown under the header. */
     queuePanel?: React.ReactNode;
 }
 
-const TopicList = ({ topics, canImport, onOpen, onImport, queuePanel }: Props) => {
+const TopicList = ({ topics, canImport, onOpen, onImport, onAsk, queuePanel }: Props) => {
     const [query, setQuery] = useState('');
     const [matches, setMatches] = useState<number[] | null>(null);
     const [tag, setTag] = useState<string | null>(null);
@@ -63,16 +64,22 @@ const TopicList = ({ topics, canImport, onOpen, onImport, queuePanel }: Props) =
                     </span>
                     <h1>Knowledge Base</h1>
                 </div>
-                {canImport && (
-                    <div className="header-actions">
+                <div className="header-actions">
+                    <button className="btn-secondary" onClick={onAsk}>
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2">
+                            <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z" />
+                        </svg>
+                        Ask AI
+                    </button>
+                    {canImport && (
                         <button className="btn-primary" onClick={onImport}>
                             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2">
                                 <path d="M12 5v14M5 12h14" />
                             </svg>
                             Import
                         </button>
-                    </div>
-                )}
+                    )}
+                </div>
             </div>
 
             {queuePanel}

@@ -79,7 +79,7 @@ export interface AiResult {
 /** The last characters of each saved key, or null where none is saved. */
 export type AiKeyStatus = Record<AiProvider, string | null>;
 
-/** Mac only until Ask AI reaches the iPad. */
+/** Keys and models. Both shells; each device keeps its own keys. */
 export interface AiApi {
   getAiKeyStatus(): Promise<AiKeyStatus>;
   saveAiKey(provider: AiProvider, key: string): Promise<AiResult>;

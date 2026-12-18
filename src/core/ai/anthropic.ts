@@ -1,7 +1,7 @@
 // Anthropic, through its official SDK, which handles streaming and retries.
 
 import Anthropic from '@anthropic-ai/sdk';
-import { AiError, cutOff, declined, httpError, unreachable, type AiClient } from './client';
+import { AiError, cutOff, declined, httpError, unreachable, type AiClient, type Fetch } from './client';
 
 const NAME = 'Anthropic';
 
@@ -29,10 +29,17 @@ function price(model: string): [number, number] | null {
   return match ? [match[1], match[2]] : null;
 }
 
-export function anthropicClient(apiKey: string): AiClient {
+/** `send` is given on the iPad, where the app itself is the browser page that calls the API. */
+export function anthropicClient(apiKey: string, send?: Fetch): AiClient {
   // Both are set explicitly because the SDK otherwise falls back to environment
   // variables, and the key in Settings is meant to be the only source.
-  const client = new Anthropic({ apiKey, baseURL: 'https://api.anthropic.com' });
+  const client = new Anthropic({
+    apiKey,
+    baseURL: 'https://api.anthropic.com',
+    // The key is the user's own, kept in this device's Keychain, so a page
+    // holding it is no leak.
+    ...(send && { fetch: send, dangerouslyAllowBrowser: true }),
+  });
 
   /** Runs an SDK call and translates its errors. */
   async function attempt<T>(call: () => Promise<T>): Promise<T> {
@@ -90,6 +97,7 @@ export function anthropicClient(apiKey: string): AiClient {
           },
           { signal: request.signal }
         );
+        if (request.onText) stream.on('text', request.onText);
         const message = await stream.finalMessage();
 
         if (message.stop_reason === 'refusal') throw declined();

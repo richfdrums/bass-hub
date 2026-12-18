@@ -540,6 +540,80 @@ export async function search(query: string): Promise<number[]> {
   return [...ordered];
 }
 
+/** Words a question is made of that say nothing about what it's after. */
+const QUESTION_WORDS = new Set(
+  ('a an and any are as at be best better but by can could do does did for from get got have how i if in into is it ' +
+   'its me my of on or should so than that the them then there these they this to use using was what when where which ' +
+   'who why will with would you your about some own').split(' ')
+);
+
+export interface AskMatches {
+  /** Matching points, best first. */
+  pointIds: number[];
+  /** Topics with an article, most matches first. */
+  topicIds: number[];
+}
+
+/**
+ * What the library holds on a question. Unlike `search`, any word may match,
+ * because a question is a sentence, not a filter.
+ */
+export async function searchForAsk(text: string, pointLimit: number, topicLimit: number): Promise<AskMatches> {
+  const words = [...new Set(text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [])].filter(
+    (w) => w.length > 1 && !QUESTION_WORDS.has(w)
+  );
+  if (!words.length) return { pointIds: [], topicIds: [] };
+  const rows = await db().all<{ rowid: number }>(
+    'SELECT rowid FROM kb_search WHERE kb_search MATCH ? ORDER BY rank LIMIT 400',
+    [words.map((w) => `"${w}"*`).join(' OR ')]
+  );
+  const pointIds = rows.filter((r) => r.rowid % 2 === 0).map((r) => r.rowid / 2);
+
+  // A topic scores for its own name and article, and for each matching point it holds.
+  const score = new Map<number, number>();
+  for (const r of rows) if (r.rowid % 2 === 1) score.set((r.rowid - 1) / 2, 10);
+  if (pointIds.length) {
+    const links = await db().all<{ topic_id: number; n: number }>(
+      `SELECT topic_id, COUNT(*) AS n FROM kb_topic_points WHERE point_id IN (${pointIds.map(() => '?').join(',')})
+       GROUP BY topic_id`,
+      pointIds
+    );
+    for (const { topic_id, n } of links) score.set(topic_id, (score.get(topic_id) ?? 0) + n);
+  }
+  const withArticle = new Set(
+    (await db().all<{ id: number }>('SELECT id FROM kb_topics WHERE article IS NOT NULL')).map((r) => r.id)
+  );
+  const topicIds = [...score.entries()]
+    .filter(([id]) => withArticle.has(id))
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, topicLimit)
+    .map(([id]) => id);
+  return { pointIds: pointIds.slice(0, pointLimit), topicIds };
+}
+
+/** Points by ID, with the first topic each is filed under. */
+export async function pointsById(ids: number[]): Promise<(KbPoint & { topic: string | null })[]> {
+  if (!ids.length) return [];
+  const rows = await db().all<PointRow & { topic: string | null }>(
+    `SELECT p.*, (SELECT t.name FROM kb_topic_points tp JOIN kb_topics t ON t.id = tp.topic_id
+                  WHERE tp.point_id = p.id ORDER BY t.id LIMIT 1) AS topic
+     FROM kb_points p WHERE p.id IN (${ids.map(() => '?').join(',')})`,
+    ids
+  );
+  const byId = new Map(rows.map((r) => [r.id, { ...toPoint(r), topic: r.topic }]));
+  return ids.map((id) => byId.get(id)).filter((p): p is KbPoint & { topic: string | null } => Boolean(p));
+}
+
+export async function sourcesById(ids: number[]): Promise<KbSource[]> {
+  if (!ids.length) return [];
+  const rows = await db().all<SourceRow>(
+    `SELECT s.*, (SELECT COUNT(*) FROM kb_points WHERE source_id = s.id) AS point_count
+     FROM kb_sources s WHERE s.id IN (${ids.map(() => '?').join(',')}) ORDER BY s.published_at, s.id`,
+    ids
+  );
+  return rows.map(toSource);
+}
+
 /** Brands in the gear catalog, to help fix names the captions garble. */
 export const gearBrands = () =>
   db()

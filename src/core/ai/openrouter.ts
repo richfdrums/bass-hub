@@ -1,7 +1,7 @@
 // OpenRouter, through its OpenAI-compatible API.
 
 import type { AiModelInfo } from '../../shared/ai';
-import { AiError, cutOff, declined, httpError, unreachable, type AiClient, type AiReply, type AiRequest } from './client';
+import { AiError, cutOff, declined, httpError, unreachable, type AiClient, type AiReply, type AiRequest, type Fetch } from './client';
 
 const API = 'https://openrouter.ai/api/v1';
 const NAME = 'OpenRouter';
@@ -17,13 +17,13 @@ interface RawModel {
   endpoints?: string[];
 }
 
-export function openRouterClient(apiKey: string): AiClient {
+export function openRouterClient(apiKey: string, fetchWith: Fetch = fetch): AiClient {
   /** Retries rate limits, server errors and dropped connections, but only before a reply starts. */
   async function send(path: string, init: RequestInit = {}): Promise<Response> {
     for (let attempt = 1; ; attempt += 1) {
       let response: Response | null = null;
       try {
-        response = await fetch(`${API}${path}`, {
+        response = await fetchWith(`${API}${path}`, {
           ...init,
           headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
         });
@@ -117,7 +117,11 @@ async function readReply(response: Response, model: string, request: AiRequest):
       const event = JSON.parse(data);
       if (event.error) throw new AiError(`${NAME} stopped partway: ${event.error.message}`, { retryable: true });
       const choice = event.choices?.[0];
-      reply.text += choice?.delta?.content ?? '';
+      const text: string = choice?.delta?.content ?? '';
+      if (text) {
+        reply.text += text;
+        request.onText?.(text);
+      }
       finish = choice?.finish_reason ?? finish;
       reply.model = event.model ?? reply.model;
       if (event.usage) {

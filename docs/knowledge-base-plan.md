@@ -1,6 +1,6 @@
 # Knowledge Base Plan
 
-**Status: Phases 0 to 4 are done. Next is Phase 5, Ask AI.**
+**Status: Phases 0 to 5 are built. Ask AI still needs a check on a real iPad, with a key saved there.**
 Written 2026-12-16.
 
 **Goal:** a new Knowledge Base area in Bass Hub. Give it YouTube videos and web articles, and AI
@@ -344,16 +344,35 @@ restarts it).
 
 ### Phase 5 — Ask AI
 
-- [ ] Chat panel with streaming answers and the same citations, on both devices
-- [ ] Find relevant points and articles with full-text search. No vector database unless this
-      proves too weak
-- [ ] Include your gear list, so "What do I own that works for strolling?" works
-- [ ] Key storage on the iPad, with the key fields and Ask AI Model in its Settings
-- [ ] Say when an answer is general knowledge and not from your library
+- [x] Chat panel with streaming answers and the same citations, on both devices
+      (`AskPanel.tsx`, run by `src/core/kb/ask.ts`)
+- [x] Find relevant points and articles with full-text search. No vector database unless this
+      proves too weak. Any word of the question may match; the 60 best points and the 3 best-matching
+      articles go with it
+- [x] Include your gear list, so "What do I own that works for strolling?" works
+- [x] Key storage on the iPad, with the key fields and Ask AI Model in its Settings
+      (`KeychainPlugin.swift`: this device only, never synced or in snapshots)
+- [x] Say when an answer is general knowledge and not from your library: a paragraph starting
+      "General knowledge:", and a note under any answer that cites nothing
 
-Streaming on the iPad needs care: `CapacitorHttp` replaces `fetch`, and may return a reply only once
-it's complete. Capacitor keeps the original as `CapacitorWebFetch`, which should stream if the
-provider allows browser requests. If not, show the whole answer at once.
+**Conversations aren't saved** (decided Dec 17, 2026). One lasts while the app is open, across
+screens, until New chat. Snapshots replace the whole database, so saved chats would have been wiped
+on the iPad at each import.
+
+Streaming on the iPad: `CapacitorHttp` replaces `fetch` with one that returns a reply only once it's
+complete, so the AI clients there use the web view's own fetch (`CapacitorWebFetch`). Both providers
+accept requests from a page.
+
+**Tested (Dec 17, 2026)** on the Mac, in a scratch copy with a copy of the library (Strolling only),
+asking DeepSeek V4.1 Flash: "What do I own that works for strolling?" streamed a cited answer that
+matched the rod and leaders and named what's missing, for under $0.001. A follow-up ("Which of those
+parts do I already own?") resolved "those", kept general advice in its own paragraph, and the
+citations play the video or open the article. Stop keeps the partial answer; New chat clears it.
+
+**Not tested yet:** the iPad. It builds, but the simulator wasn't available, and a real answer
+needs a key saved on the iPad. To check: Settings → AI on the iPad, save a key and pick the Ask AI
+model, then ask a question. If the answer appears all at once instead of streaming, or fails to
+connect, the web view's fetch isn't being used.
 
 ---
 
@@ -384,5 +403,4 @@ provider allows browser requests. If not, show the whole answer at once.
 
 ## Open questions
 
-1. **Should Ask AI conversations be saved?** If so, they'd stay on the device where they happened.
-   Decide before Phase 5.
+None right now.

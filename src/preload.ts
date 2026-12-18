@@ -3,6 +3,7 @@
 
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
 import type { Api } from './shared/api';
+import type { KbAskProgress } from './shared/kb';
 
 const api: Api = {
   getGear: () => ipcRenderer.invoke('get-gear'),
@@ -36,6 +37,20 @@ const api: Api = {
   testAiKey: (provider) => ipcRenderer.invoke('test-ai-key', provider),
   listAiModels: (provider) => ipcRenderer.invoke('list-ai-models', provider),
   testAiModel: (task) => ipcRenderer.invoke('test-ai-model', task),
+
+  // Progress arrives as events tagged with the caller's id until the answer is done.
+  async kbAsk(id, question, history, onProgress) {
+    const listener = (_event: Electron.IpcRendererEvent, from: string, progress: KbAskProgress) => {
+      if (from === id) onProgress(progress);
+    };
+    ipcRenderer.on('kb-ask-progress', listener);
+    try {
+      return await ipcRenderer.invoke('kb-ask', id, question, history);
+    } finally {
+      ipcRenderer.removeListener('kb-ask-progress', listener);
+    }
+  },
+  kbAskStop: (id) => ipcRenderer.invoke('kb-ask-stop', id),
 
   kbListTopics: () => ipcRenderer.invoke('kb-list-topics'),
   kbGetTopic: (id) => ipcRenderer.invoke('kb-get-topic', id),

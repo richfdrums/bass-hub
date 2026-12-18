@@ -11,6 +11,10 @@ import { setLocalImageResolver } from '../components/GearImage.jsx';
 import { openIosDb } from './platform/iosDb';
 import { snapshots } from './platform/snapshots';
 import { YouTubePlayer } from './platform/plugins';
+import { keychainAiKeys } from './platform/aiKeys';
+import { createAi } from '../core/ai';
+import type { Fetch } from '../core/ai/client';
+import { createAsk } from '../core/kb/ask';
 import type { Api } from '../shared/api';
 
 const DB_NAME = 'fishing_hub_v6.db';
@@ -29,10 +33,31 @@ function showFatal(message: string) {
  * The iPad implements the shared CoreApi in-process, adds the snapshot
  * exchange, and stubs out the desktop-only file/dialog methods.
  */
+/**
+ * The web view's own fetch. CapacitorHttp replaces window.fetch with one that
+ * returns a reply only once it's complete, which would stop AI answers from
+ * streaming; both AI providers accept requests from a page.
+ */
+function webFetch(): Fetch {
+  const original = (window as Window & { CapacitorWebFetch?: Fetch }).CapacitorWebFetch;
+  return original ? (input, init) => original.call(window, input, init) : fetch;
+}
+
 function installApi(path: string): void {
+  const ai = createAi(keychainAiKeys, webFetch());
   const api: Api = {
     ...backend,
     ...snapshots,
+
+    // Keys live in this iPad's Keychain; models are in settings, so a snapshot
+    // from the Mac brings its choices.
+    getAiKeyStatus: () => ai.getAiKeyStatus(),
+    saveAiKey: (provider, key) => ai.saveAiKey(provider, key),
+    deleteAiKey: (provider) => ai.deleteAiKey(provider),
+    testAiKey: (provider) => ai.testAiKey(provider),
+    listAiModels: (provider) => ai.listAiModels(provider),
+    testAiModel: (task) => ai.testAiModel(task),
+    ...createAsk(ai),
 
     // The Maps key is baked into the bundle at build time (see
     // vite.ios.config.mjs); Settings still edits the DB copy, which is read

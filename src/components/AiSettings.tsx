@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import ModelPicker, { priceLabel } from './ModelPicker';
+import { IS_IOS } from '../shared/platform';
 import {
     AI_PROVIDERS,
     AI_TASKS,
@@ -14,9 +15,10 @@ import {
 } from '../shared/ai';
 
 const PROVIDERS = Object.keys(AI_PROVIDERS) as AiProvider[];
-const TASKS = Object.keys(AI_TASKS) as AiTask[];
+// The iPad only asks; importing and writing happen on the Mac.
+const TASKS: AiTask[] = IS_IOS ? ['ask'] : (Object.keys(AI_TASKS) as AiTask[]);
+const DEVICE = IS_IOS ? 'iPad' : 'Mac';
 
-// Only rendered on the Mac, where the whole AiApi exists.
 const ai = () => window.fishingApi as typeof window.fishingApi & AiApi;
 
 const Status = ({ result }: { result: AiResult | null }) =>
@@ -57,7 +59,7 @@ const KeyRow = ({ provider, hint, onChanged }: KeyRowProps) => {
         });
 
     const remove = () => {
-        if (!window.confirm(`Remove the saved ${label} key from this Mac?`)) return;
+        if (!window.confirm(`Remove the saved ${label} key from this ${DEVICE}?`)) return;
         run(async () => {
             const removed = await ai().deleteAiKey(provider);
             await onChanged();
@@ -213,7 +215,11 @@ const AiSettings = () => {
                 </div>
                 <div className="section-info">
                     <h2>AI</h2>
-                    <p>Providers and models for the Knowledge Base. Changes apply right away.</p>
+                    <p>
+                        {IS_IOS
+                            ? 'The provider and model Ask AI uses. A snapshot from the Mac brings its model choice with it.'
+                            : 'Providers and models for the Knowledge Base. Changes apply right away.'}
+                    </p>
                 </div>
             </div>
 
@@ -221,7 +227,7 @@ const AiSettings = () => {
                 <div className="settings-actions">
                     <div className="action-card full-width">
                         <h3>API Keys</h3>
-                        <p>Use one or both. Keys are kept in this Mac's Keychain and never included in backups or snapshots.</p>
+                        <p>Use one or both. Keys are kept in this {DEVICE}'s Keychain and never included in backups or snapshots.</p>
                         {PROVIDERS.map((p) => (
                             <KeyRow key={p} provider={p} hint={keys[p]} onChanged={loadKeys} />
                         ))}
@@ -229,7 +235,10 @@ const AiSettings = () => {
 
                     <div className="action-card full-width">
                         <h3>Models</h3>
-                        <p>Each job has its own provider and model. Test sends one tiny request, which costs a fraction of a cent.</p>
+                        <p>
+                            {IS_IOS ? '' : 'Each job has its own provider and model. '}
+                            Test sends one tiny request, which costs a fraction of a cent.
+                        </p>
                         {TASKS.map((task) => (
                             <ModelRow
                                 key={task}

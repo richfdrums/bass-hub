@@ -5,14 +5,14 @@
 import { AI_PROVIDERS, AI_TASKS, parseModelChoice, type AiApi, type AiProvider, type AiResult, type AiTask } from '../../shared/ai';
 import { settings } from '../db';
 import { anthropicClient } from './anthropic';
-import { AiError, type AiClient, type AiKeyStore, type AiReply, type AiRequest } from './client';
+import { AiError, type AiClient, type AiKeyStore, type AiReply, type AiRequest, type Fetch } from './client';
 import { openRouterClient } from './openrouter';
 
 export interface Ai extends AiApi {
   run(task: AiTask, request: AiRequest): Promise<AiReply>;
 }
 
-const CLIENTS: Record<AiProvider, (apiKey: string) => AiClient> = {
+const CLIENTS: Record<AiProvider, (apiKey: string, send?: Fetch) => AiClient> = {
   openrouter: openRouterClient,
   anthropic: anthropicClient,
 };
@@ -27,11 +27,16 @@ const TEST_SCHEMA = {
   additionalProperties: false,
 };
 
-export function createAi(keys: AiKeyStore): Ai {
+/**
+ * `send` replaces the global fetch for AI requests. The iPad passes the web
+ * view's own fetch, because Capacitor's replacement returns a reply only once
+ * it's complete, which would stop answers from streaming.
+ */
+export function createAi(keys: AiKeyStore, send?: Fetch): Ai {
   async function client(provider: AiProvider): Promise<AiClient> {
     const key = await keys.get(provider);
     if (!key) throw new AiError(`No ${AI_PROVIDERS[provider].label} API key is saved.`);
-    return CLIENTS[provider](key);
+    return CLIENTS[provider](key, send);
   }
 
   async function run(task: AiTask, request: AiRequest): Promise<AiReply> {

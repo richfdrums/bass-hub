@@ -9,6 +9,8 @@ interface Props {
     points: KbPoint[];
     sources: KbSource[];
     onCite: (point: KbPoint, source: KbSource) => void;
+    /** Number each chip by its source, to match a numbered source list. */
+    numbered?: boolean;
 }
 
 const CITE = '#cite-';
@@ -23,11 +25,11 @@ const markCitations = (markdown: string) =>
  * A topic article. Raw HTML in the Markdown is ignored, and the only links
  * drawn are citations: the text came from a model reading web content.
  */
-const ArticleBody = ({ markdown, points, sources, onCite }: Props) => {
+const ArticleBody = ({ markdown, points, sources, onCite, numbered = true }: Props) => {
     const pointById = useMemo(() => new Map(points.map((p) => [p.id, p])), [points]);
     const sourceById = useMemo(() => new Map(sources.map((s) => [s.id, s])), [sources]);
     const numberOf = useMemo(() => new Map(sources.map((s, i) => [s.id, i + 1])), [sources]);
-    const several = sources.length > 1;
+    const several = numbered && sources.length > 1;
 
     const components: Components = useMemo(
         () => ({

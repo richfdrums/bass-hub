@@ -3,6 +3,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import started from 'electron-squirrel-startup';
 import { createAi } from './core/ai';
+import { createAsk } from './core/kb/ask';
 import { backend, initBackend } from './core/backend';
 import { keychainAiKeys } from './main/platform/aiKeys';
 import { createImporter } from './main/kb/importer';
@@ -122,6 +123,14 @@ ipcMain.handle('delete-ai-key', (_event, provider) => ai.deleteAiKey(provider));
 ipcMain.handle('test-ai-key', (_event, provider) => ai.testAiKey(provider));
 ipcMain.handle('list-ai-models', (_event, provider) => ai.listAiModels(provider));
 ipcMain.handle('test-ai-model', (_event, task) => ai.testAiModel(task));
+
+const ask = createAsk(ai);
+ipcMain.handle('kb-ask', (event, id, question, history) =>
+  ask.kbAsk(id, question, history, (progress) => {
+    if (!event.sender.isDestroyed()) event.sender.send('kb-ask-progress', id, progress);
+  })
+);
+ipcMain.handle('kb-ask-stop', (_event, id) => ask.kbAskStop(id));
 
 // Knowledge Base. Reading is shared with the iPad; importing is Mac only.
 // The background queue tells every window when it moves, so lists can refresh.

@@ -228,7 +228,7 @@ const Settings = () => {
                 </section>
 
                 {/* Keys stay on each device, and the iPad has nowhere to keep them yet. */}
-                {!IS_IOS && <AiSettings />}
+                <AiSettings />
                 {!IS_IOS && <YtdlpSettings />}
 
                 <section className="settings-section">

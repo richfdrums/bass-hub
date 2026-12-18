@@ -30,6 +30,13 @@ export interface YouTubePlayerPlugin {
   close(): Promise<void>;
 }
 
+export interface KeychainPlugin {
+  get(opts: { account: string }): Promise<{ value: string | null }>;
+  set(opts: { account: string; value: string }): Promise<void>;
+  remove(opts: { account: string }): Promise<void>;
+}
+
 export const Sqlite = registerPlugin<SqlitePlugin>('Sqlite');
 export const Snapshot = registerPlugin<SnapshotPlugin>('Snapshot');
 export const YouTubePlayer = registerPlugin<YouTubePlayerPlugin>('YouTubePlayer');
+export const Keychain = registerPlugin<KeychainPlugin>('Keychain');

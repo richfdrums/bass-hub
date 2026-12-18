@@ -3456,3 +3456,77 @@ textarea,
 .kb-review-footer .modal-actions .kb-meta {
   margin-right: auto;
 }
+
+/* Ask AI */
+.kb-ask {
+  max-width: 860px;
+}
+
+.kb-ask-empty {
+  margin-bottom: 20px;
+  color: var(--text-dim);
+  line-height: 1.6;
+}
+
+.kb-ask-examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.kb-ask-examples .kb-tag {
+  cursor: pointer;
+}
+
+.kb-ask-turns {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.kb-ask-turn {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.kb-ask-question {
+  align-self: flex-end;
+  max-width: 80%;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px 14px 4px 14px;
+  background: var(--panel-bg);
+  color: var(--text-main);
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+.kb-ask-answer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.kb-ask-composer {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-direction: row;
+  align-items: flex-end;
+  gap: 10px;
+  margin-top: 24px;
+  padding: 14px 0 18px;
+  background: var(--bg-color);
+}
+
+.kb-ask-composer textarea {
+  flex: 1;
+  width: auto;
+  min-height: 48px;
+  max-height: 200px;
+  resize: vertical;
+  font: inherit;
+  line-height: 1.5;
+}
