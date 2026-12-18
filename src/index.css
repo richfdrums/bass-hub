@@ -2723,6 +2723,12 @@ form.ai-controls .settings-input {
   min-width: 0;
 }
 
+/* A card stretches to its grid row's tallest card; keep its chips at their own height, at the top */
+.kb-topic-tags {
+  align-content: flex-start;
+  align-items: flex-start;
+}
+
 .kb-tag {
   padding: 5px 12px;
   border: 1px solid var(--border);
