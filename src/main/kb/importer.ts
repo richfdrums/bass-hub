@@ -5,9 +5,10 @@ import type { Ai } from '../../core/ai';
 import { articleUrl, fetchArticle } from '../../core/kb/article';
 import { AiError } from '../../core/ai/client';
 import { addToTopics, extractSource, savedExtraction, writeTopic } from '../../core/kb/pipeline';
-import { awaitingReview, discardSource, queue as queueTable, sources, topics, videoStates } from '../../core/kb/store';
+import { awaitingReview, discardSource, inbox, queue as queueTable, sources, topics, videoStates } from '../../core/kb/store';
 import type { KbExtraction, KbResult, KnowledgeImportApi } from '../../shared/kb';
 import { failure } from './errors';
+import { createPlaylistWatcher, type PlaylistWatcher } from './playlist';
 import { createQueue, type ImportQueue } from './queue';
 import { FetchError, fetchVideo, listAddress, listVideos, youtubeId } from './youtube';
 import { installYtdlp, ytdlpStatus } from './ytdlp';
@@ -19,8 +20,9 @@ export type MainImportApi = Omit<KnowledgeImportApi, 'kbOnQueueChange'>;
  * Builds the import API and its background queue. `notify` is called
  * whenever the queue changes, so the page can refresh.
  */
-export function createImporter(ai: Ai, notify: () => void): { api: MainImportApi; queue: ImportQueue } {
+export function createImporter(ai: Ai, notify: () => void): { api: MainImportApi; queue: ImportQueue; playlist: PlaylistWatcher } {
   const queue = createQueue(ai, notify);
+  const playlist = createPlaylistWatcher(notify);
   let running: AbortController | null = null;
 
   /** Runs one step with a fresh cancel signal and reports any failure as a result. */
@@ -168,6 +170,35 @@ export function createImporter(ai: Ai, notify: () => void): { api: MainImportApi
       return out;
     },
 
+    kbPlaylist: () => playlist.get(),
+
+    kbSetPlaylist: (url) => quick(() => playlist.set(url)),
+
+    kbRemovePlaylist: () => playlist.remove(),
+
+    kbCheckPlaylist: () =>
+      quick(async () => {
+        const checked = await playlist.check();
+        if (!checked) throw new FetchError('not-youtube', 'No playlist is set. Add one in Settings.');
+        return checked;
+      }),
+
+    kbInbox: () => inbox.list(),
+
+    async kbInboxApprove(youtubeIds) {
+      const waiting = (await inbox.list()).filter((v) => youtubeIds.includes(v.youtubeId));
+      const added = await queueTable.addVideos(waiting.map((v) => ({ youtubeId: v.youtubeId, title: v.title })));
+      await inbox.remove(waiting.map((v) => v.youtubeId));
+      queue.kick();
+      return { ...(await queue.state()), added };
+    },
+
+    async kbInboxDismiss(youtubeIds) {
+      await inbox.dismiss(youtubeIds);
+      notify();
+      return queue.state();
+    },
+
     kbDiscardSource: (sourceId) =>
       quick(async () => {
         if (!(await discardSource(sourceId))) throw new AiError('This source is already filed under a topic.');
@@ -175,5 +206,5 @@ export function createImporter(ai: Ai, notify: () => void): { api: MainImportApi
       }),
   };
 
-  return { api, queue };
+  return { api, queue, playlist };
 }

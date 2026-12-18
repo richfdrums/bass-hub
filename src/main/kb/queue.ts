@@ -5,7 +5,7 @@
 import type { Ai } from '../../core/ai';
 import { backend } from '../../core/backend';
 import { extractSource, writeTopic } from '../../core/kb/pipeline';
-import { awaitingReview, queue, sources, type QueueRow } from '../../core/kb/store';
+import { awaitingReview, queue, sources, type QueueRow, inbox } from '../../core/kb/store';
 import type { KbQueueState } from '../../shared/kb';
 import { failure } from './errors';
 import { fetchVideo } from './youtube';
@@ -155,6 +155,7 @@ export function createQueue(ai: Ai, notify: () => void): ImportQueue {
         paused: await pausedReason(),
         waitingUntil,
         reviewCount: (await awaitingReview()).length,
+        inboxCount: await inbox.count(),
       };
     },
 

@@ -7,6 +7,9 @@ interface Props {
     list: KbVideoList;
     onCancel: () => void;
     onQueue: (videos: { youtubeId: string; title: string }[]) => void;
+    /** The inbox: dismissed videos leave it for good. */
+    onDismiss?: (youtubeIds: string[]) => void;
+    backLabel?: string;
 }
 
 const stateLabel: Record<Exclude<KbVideoState, null>, string> = {
@@ -18,7 +21,7 @@ const stateLabel: Record<Exclude<KbVideoState, null>, string> = {
 const views = new Intl.NumberFormat(undefined, { notation: 'compact' });
 
 /** Pick videos from a channel or playlist to add to the import queue. */
-const VideoPicker = ({ list, onCancel, onQueue }: Props) => {
+const VideoPicker = ({ list, onCancel, onQueue, onDismiss, backLabel = 'Back' }: Props) => {
     const [filter, setFilter] = useState('');
     const [selected, setSelected] = useState<Set<string>>(new Set());
 
@@ -106,7 +109,19 @@ const VideoPicker = ({ list, onCancel, onQueue }: Props) => {
                         ? `${chosen.length} selected${minutes ? ` · ${length(minutes)} of video` : ''}`
                         : 'Select the videos to import.'}
                 </span>
-                <button className="btn-secondary" onClick={onCancel}>Back</button>
+                <button className="btn-secondary" onClick={onCancel}>{backLabel}</button>
+                {onDismiss && (
+                    <button
+                        className="btn-secondary"
+                        disabled={!chosen.length}
+                        onClick={() => {
+                            onDismiss(chosen.map((v) => v.youtubeId));
+                            setSelected(new Set());
+                        }}
+                    >
+                        Dismiss {chosen.length || ''}
+                    </button>
+                )}
                 <button
                     className="btn-primary"
                     disabled={!chosen.length}

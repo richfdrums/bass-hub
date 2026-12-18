@@ -619,3 +619,60 @@ export const gearBrands = () =>
   db()
     .all<{ brand: string }>("SELECT DISTINCT brand FROM gear WHERE brand IS NOT NULL AND TRIM(brand) <> '' ORDER BY brand")
     .then((rows) => rows.map((r) => r.brand.trim()));
+
+// ------------------------------------------------------------------ Inbox
+
+interface InboxRow {
+  youtube_id: string;
+  title: string | null;
+  duration_s: number | null;
+  added_at: string;
+}
+
+/** New videos from the watched playlist. See kb_inbox. */
+export const inbox = {
+  list: () =>
+    db()
+      .all<InboxRow>("SELECT youtube_id, title, duration_s, added_at FROM kb_inbox WHERE state = 'new' ORDER BY added_at, rowid")
+      .then((rows) =>
+        rows.map((r) => ({ youtubeId: r.youtube_id, title: r.title || r.youtube_id, durationS: r.duration_s, addedAt: r.added_at }))
+      ),
+
+  count: () =>
+    db()
+      .get<{ n: number }>("SELECT COUNT(*) AS n FROM kb_inbox WHERE state = 'new'")
+      .then((r) => r?.n ?? 0),
+
+  /** Adds videos not seen before; returns how many were added. */
+  async add(videos: { youtubeId: string; title: string; durationS: number | null }[]): Promise<number> {
+    let added = 0;
+    await db().transaction(async () => {
+      for (const v of videos) {
+        const result = await db().run('INSERT OR IGNORE INTO kb_inbox (youtube_id, title, duration_s) VALUES (?, ?, ?)', [
+          v.youtubeId,
+          v.title,
+          v.durationS,
+        ]);
+        added += result.changes;
+      }
+    });
+    return added;
+  },
+
+  /** Takes approved videos out; the caller queues them. */
+  async remove(youtubeIds: string[]): Promise<void> {
+    if (!youtubeIds.length) return;
+    await db().run(`DELETE FROM kb_inbox WHERE youtube_id IN (${youtubeIds.map(() => '?').join(',')})`, youtubeIds);
+  },
+
+  async dismiss(youtubeIds: string[]): Promise<void> {
+    if (!youtubeIds.length) return;
+    await db().run(
+      `UPDATE kb_inbox SET state = 'dismissed' WHERE youtube_id IN (${youtubeIds.map(() => '?').join(',')})`,
+      youtubeIds
+    );
+  },
+
+  /** Forgets everything, for when the playlist is removed or replaced. */
+  clear: () => db().run('DELETE FROM kb_inbox'),
+};

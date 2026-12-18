@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import type { KbQueueState, KbTopicSummary } from '../../shared/kb';
 import ImportDialog from './ImportDialog';
+import InboxDialog from './InboxDialog';
 import { useDetailFocus } from '../ask/focus';
 import QueuePanel from './QueuePanel';
 import ReviewScreen from './ReviewScreen';
@@ -18,6 +19,7 @@ const KnowledgeBase = ({ onOpenSettings }: Props) => {
     const [openId, setOpenId] = useState<number | null>(null);
     const [reviewing, setReviewing] = useState(false);
     const [importing, setImporting] = useState(false);
+    const [inboxOpen, setInboxOpen] = useState(false);
     const [queue, setQueue] = useState<KbQueueState | null>(null);
     const api = importApi();
     const openTopic = topics?.find((t) => t.id === openId);
@@ -94,7 +96,7 @@ const KnowledgeBase = ({ onOpenSettings }: Props) => {
                 onOpen={open}
                 onImport={() => setImporting(true)}
                 queuePanel={
-                    queue && <QueuePanel queue={queue} onReview={() => setReviewing(true)} onOpenSettings={onOpenSettings} />
+                    queue && <QueuePanel queue={queue} onReview={() => setReviewing(true)} onInbox={() => setInboxOpen(true)} onOpenSettings={onOpenSettings} />
                 }
             />
         );
@@ -103,6 +105,14 @@ const KnowledgeBase = ({ onOpenSettings }: Props) => {
     return (
         <>
             {view}
+            {inboxOpen && (
+                <InboxDialog
+                    onClose={() => {
+                        setInboxOpen(false);
+                        reloadAll();
+                    }}
+                />
+            )}
             {importing && (
                 <ImportDialog
                     onClose={() => {

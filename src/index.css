@@ -2339,6 +2339,20 @@ textarea,
   flex-shrink: 0;
 }
 
+/* The playlist link field is a form; the global form rule stacks its children */
+form.ai-controls {
+  flex-direction: row;
+  margin: 0;
+}
+
+form.ai-controls .settings-input {
+  flex: 1;
+}
+
+.ai-controls .settings-hint {
+  flex: 1;
+}
+
 .model-picker {
   position: relative;
   flex-grow: 1;

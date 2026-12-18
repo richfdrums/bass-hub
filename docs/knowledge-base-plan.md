@@ -1,6 +1,6 @@
 # Knowledge Base Plan
 
-**Status: Phases 0 to 5 are done. Ask AI now works from every screen; its iPad check is still to do.**
+**Status: Phases 0 to 6 are done. Ask AI's iPad check is still to do, then the PR.**
 Written 2026-12-16.
 
 **Goal:** a new Knowledge Base area in Bass Hub. Give it YouTube videos and web articles, and AI
@@ -401,6 +401,42 @@ which, and is still there after a restart.
 - Chats were still listed after a restart; the merge rules (newer copy wins, both sides' messages
   kept, deletions carried over, new chats added) were checked on two copies of the database
 - Not yet checked: an Anthropic key (Anthropic's own web search), and the iPad
+
+### Phase 6 — Auto-import from a YouTube playlist (Mac)
+
+From [issue #12](https://github.com/richfdrums/bass-hub/issues/12). Keep a playlist on YouTube, add
+videos to it while watching, and Bass Hub picks them up without pasting links. The last phase before
+the PR.
+
+**Decided Dec 18, 2026:** the playlist is **unlisted**, not private. An unlisted playlist can be read
+with its link alone, through the yt-dlp listing Phase 4 already uses. A private one would need Google
+sign-in, which means a Google Cloud project, an OAuth client and a sign-in that Google expires weekly
+while the project is in testing. That is set aside, not ruled out.
+
+- [x] Settings, Knowledge Base: paste the playlist's link (a `playlist?list=` link, or a video link
+      with `&list=`). The app reads it at once and shows its title and video count, or says why it
+      can't (a private playlist: make it unlisted). Remove clears it
+- [x] Checks run when the app starts, every hour while it's open, and from a Check now button. A
+      check only lists the playlist, so it costs nothing
+- [x] New videos go to an **inbox** in the Knowledge Base, with thumbnails, titles and lengths. A
+      video already in the library, the queue or the inbox is skipped (matched by YouTube ID)
+- [x] Nothing is read until it's approved: ticked videos go to the import queue, then to the usual
+      topic review. Dismissed videos are remembered, so a later check doesn't bring them back
+- [x] The Knowledge Base shows how many videos wait in the inbox, and when the playlist was last
+      checked
+
+**Done when:** a video added to the unlisted playlist on YouTube shows up in the inbox after Check
+now, and approving it reads it through the queue to the review screen.
+
+**Tested on the Mac (Dec 18, 2026, scratch copy of the real data)** with a public Tactical Bassin
+playlist (yt-dlp reads public and unlisted playlists the same way), pasted as a video link with
+`&list=`. Settings showed "2025 Fall Buyer's Guide Series · 16 videos" and all 16 went to the inbox.
+14 were dismissed and 1 approved; it was read in the queue ($0.016) and the Knowledge Base offered
+it for review. Check now added nothing; with one inbox entry deleted to stand in for a new video,
+Check now brought just that one in. The launch check ran 10 seconds after start. A playlist that
+doesn't exist gets the "make it unlisted" message, a channel link is refused, and either leaves the
+watched playlist and its inbox as they were (fixed while testing: the inbox used to be cleared
+first). Not tested: a real unlisted playlist, and a video added on YouTube between checks.
 
 ---
 

@@ -5,6 +5,7 @@ import { elapsed, importApi } from './format';
 interface Props {
     queue: KbQueueState;
     onReview: () => void;
+    onInbox: () => void;
     onOpenSettings: () => void;
 }
 
@@ -14,7 +15,7 @@ const SHOWN = 5;
 const label = (item: KbQueueItem) => (item.kind === 'write' ? `Write “${item.title}”` : item.title);
 
 /** The import queue and the videos waiting for review, above the topic list. */
-const QueuePanel = ({ queue, onReview, onOpenSettings }: Props) => {
+const QueuePanel = ({ queue, onReview, onInbox, onOpenSettings }: Props) => {
     const api = importApi()!;
     const [now, setNow] = useState(Date.now());
     const running = queue.items.find((i) => i.state === 'running');
@@ -28,11 +29,21 @@ const QueuePanel = ({ queue, onReview, onOpenSettings }: Props) => {
         return () => clearInterval(timer);
     }, [running, queue.waitingUntil]);
 
-    if (!queue.items.length && !queue.reviewCount) return null;
+    if (!queue.items.length && !queue.reviewCount && !queue.inboxCount) return null;
     const stoppedFor = queue.paused && queue.paused !== 'Paused.' ? queue.paused : null;
 
     return (
         <section className="kb-queue" aria-label="Import queue">
+            {queue.inboxCount > 0 && (
+                <div className="kb-queue-review">
+                    <span>
+                        {queue.inboxCount} new video{queue.inboxCount === 1 ? '' : 's'} from your playlist. Nothing is read
+                        until you approve {queue.inboxCount === 1 ? 'it' : 'them'}.
+                    </span>
+                    <button className="btn-primary kb-small" onClick={onInbox}>Open inbox</button>
+                </div>
+            )}
+
             {queue.reviewCount > 0 && (
                 <div className="kb-queue-review">
                     <span>

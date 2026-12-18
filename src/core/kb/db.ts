@@ -88,6 +88,17 @@ export const KB_SCHEMA = `
     added_at DATETIME DEFAULT CURRENT_TIMESTAMP
   );
 
+  -- New videos from the watched playlist, waiting to be approved. A video
+  -- approved goes to kb_queue and leaves; a dismissed one stays, so the next
+  -- check doesn't bring it back.
+  CREATE TABLE IF NOT EXISTS kb_inbox (
+    youtube_id TEXT PRIMARY KEY,
+    title TEXT,
+    duration_s INTEGER,
+    state TEXT NOT NULL DEFAULT 'new', -- 'new' or 'dismissed'
+    added_at DATETIME DEFAULT CURRENT_TIMESTAMP
+  );
+
   CREATE VIRTUAL TABLE IF NOT EXISTS kb_search USING fts5(title, body, tokenize = 'porter unicode61');
 
   CREATE TRIGGER IF NOT EXISTS kb_points_added AFTER INSERT ON kb_points BEGIN

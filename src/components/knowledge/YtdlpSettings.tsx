@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import type { KbYtdlpStatus } from '../../shared/kb';
 import { importApi } from './format';
+import PlaylistSettings from './PlaylistSettings';
 
 /** Settings card for the YouTube reader. Mac only, like importing. */
 const YtdlpSettings = () => {
@@ -42,7 +43,7 @@ const YtdlpSettings = () => {
                 </div>
                 <div className="section-info">
                     <h2>Knowledge Base</h2>
-                    <p>How Bass Hub reads YouTube videos.</p>
+                    <p>How Bass Hub reads YouTube videos, and the playlist it watches for new ones.</p>
                 </div>
             </div>
             <div className="settings-actions">
@@ -66,6 +67,7 @@ const YtdlpSettings = () => {
                         </p>
                     )}
                 </div>
+                <PlaylistSettings />
             </div>
         </section>
     );

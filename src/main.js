@@ -138,7 +138,7 @@ ipcMain.handle('ask-stop', (_event, runId) => ask.askStop(runId));
 
 // Knowledge Base. Reading is shared with the iPad; importing is Mac only.
 // The background queue tells every window when it moves, so lists can refresh.
-const { api: kb, queue: kbQueue } = createImporter(ai, () => {
+const { api: kb, queue: kbQueue, playlist: kbPlaylist } = createImporter(ai, () => {
   for (const window of BrowserWindow.getAllWindows()) window.webContents.send('kb-queue-changed');
 });
 ipcMain.handle('kb-list-topics', () => backend.kbListTopics());
@@ -164,6 +164,13 @@ ipcMain.handle('kb-queue-retry', (_event, id) => kb.kbQueueRetry(id));
 ipcMain.handle('kb-queue-pause', (_event, paused) => kb.kbQueuePause(paused));
 ipcMain.handle('kb-pending-review', () => kb.kbPendingReview());
 ipcMain.handle('kb-discard-source', (_event, sourceId) => kb.kbDiscardSource(sourceId));
+ipcMain.handle('kb-playlist', () => kb.kbPlaylist());
+ipcMain.handle('kb-set-playlist', (_event, url) => kb.kbSetPlaylist(url));
+ipcMain.handle('kb-remove-playlist', () => kb.kbRemovePlaylist());
+ipcMain.handle('kb-check-playlist', () => kb.kbCheckPlaylist());
+ipcMain.handle('kb-inbox', () => kb.kbInbox());
+ipcMain.handle('kb-inbox-approve', (_event, youtubeIds) => kb.kbInboxApprove(youtubeIds));
+ipcMain.handle('kb-inbox-dismiss', (_event, youtubeIds) => kb.kbInboxDismiss(youtubeIds));
 
 /**
  * YouTube's embedded player refuses to play without a web address as the
@@ -271,6 +278,8 @@ app.whenReady().then(async () => {
   await openDatabase();
   // Carries on with any imports left queued when the app last quit.
   await kbQueue.start();
+  // Looks for new videos in the watched playlist now and every hour.
+  kbPlaylist.start();
 
   allowYouTubeEmbeds();
   createWindow();

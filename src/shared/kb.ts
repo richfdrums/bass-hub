@@ -163,6 +163,28 @@ export interface KbQueueState {
   waitingUntil: number | null;
   /** Videos read and waiting for you to confirm their topics. */
   reviewCount: number;
+  /** New videos from the watched playlist, waiting to be approved. */
+  inboxCount: number;
+}
+
+/** The unlisted YouTube playlist Bass Hub watches for new videos. */
+export interface KbPlaylist {
+  /** The playlist's address, as Bass Hub lists it. */
+  url: string;
+  title: string;
+  videoCount: number;
+  /** When it was last checked, ISO. */
+  checkedAt: string | null;
+  /** Why the last check failed, or null. */
+  error: string | null;
+}
+
+/** A video in the inbox. */
+export interface KbInboxVideo {
+  youtubeId: string;
+  title: string;
+  durationS: number | null;
+  addedAt: string;
 }
 
 /** Reading the library. Shared by both shells. */
@@ -226,6 +248,24 @@ export interface KnowledgeImportApi {
   kbOnQueueChange(callback: () => void): () => void;
   /** Videos read and waiting for their topics, oldest first. */
   kbPendingReview(): Promise<KbExtraction[]>;
+
+  /** The watched playlist, or null when none is set. */
+  kbPlaylist(): Promise<KbPlaylist | null>;
+  /**
+   * Watches this playlist from now on, replacing any other. It is read at
+   * once, so a link that can't be read is refused, and its videos that aren't
+   * in the library or the queue go to the inbox.
+   */
+  kbSetPlaylist(url: string): Promise<KbResult<KbPlaylist>>;
+  /** Stops watching the playlist and empties the inbox. */
+  kbRemovePlaylist(): Promise<void>;
+  /** Checks the playlist now. Checks also run at launch and every hour. */
+  kbCheckPlaylist(): Promise<KbResult<KbPlaylist>>;
+  kbInbox(): Promise<KbInboxVideo[]>;
+  /** Moves videos from the inbox to the import queue. */
+  kbInboxApprove(youtubeIds: string[]): Promise<KbQueueState & { added: number }>;
+  /** Takes videos out of the inbox for good, even while they stay in the playlist. */
+  kbInboxDismiss(youtubeIds: string[]): Promise<KbQueueState>;
   /** Deletes a source that hasn't been filed under any topic yet. */
   kbDiscardSource(sourceId: number): Promise<KbResult<null>>;
 }

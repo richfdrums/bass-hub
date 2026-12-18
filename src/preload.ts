@@ -83,6 +83,13 @@ const api: Api = {
   },
   kbPendingReview: () => ipcRenderer.invoke('kb-pending-review'),
   kbDiscardSource: (sourceId) => ipcRenderer.invoke('kb-discard-source', sourceId),
+  kbPlaylist: () => ipcRenderer.invoke('kb-playlist'),
+  kbSetPlaylist: (url) => ipcRenderer.invoke('kb-set-playlist', url),
+  kbRemovePlaylist: () => ipcRenderer.invoke('kb-remove-playlist'),
+  kbCheckPlaylist: () => ipcRenderer.invoke('kb-check-playlist'),
+  kbInbox: () => ipcRenderer.invoke('kb-inbox'),
+  kbInboxApprove: (youtubeIds) => ipcRenderer.invoke('kb-inbox-approve', youtubeIds),
+  kbInboxDismiss: (youtubeIds) => ipcRenderer.invoke('kb-inbox-dismiss', youtubeIds),
 };
 
 contextBridge.exposeInMainWorld('fishingApi', api);
