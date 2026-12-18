@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from 'react';
+import AiSettings from './AiSettings';
+import YtdlpSettings from './knowledge/YtdlpSettings';
 import Modal from './Modal';
 import { IS_IOS } from '../shared/platform';
 
@@ -225,6 +227,10 @@ const Settings = () => {
                     </div>
                 </section>
 
+                {/* Keys stay on each device, and the iPad has nowhere to keep them yet. */}
+                <AiSettings />
+                {!IS_IOS && <YtdlpSettings />}
+
                 <section className="settings-section">
                     <div className="section-header">
                         <div className="section-icon">
@@ -262,7 +268,7 @@ const Settings = () => {
                                 <h3>Import Snapshot</h3>
                                 <p>
                                     Replace everything on this iPad with a snapshot from your Mac.{' '}
-                                    <strong>This overwrites the current data — it does not merge.</strong>
+                                    <strong>This overwrites the current data — it does not merge.</strong> Ask AI chats are the exception: they're merged.
                                 </p>
                                 <button
                                     className="btn-secondary"
@@ -294,7 +300,7 @@ const Settings = () => {
 
                             <div className="action-card warning">
                                 <h3>Restore Data</h3>
-                                <p>Import a previously exported database. <strong>Note: This will overwrite your current data and restart the app.</strong></p>
+                                <p>Import a previously exported database. <strong>Note: This will overwrite your current data.</strong></p>
                                 <button
                                     className="btn-secondary"
                                     onClick={handleImport}
@@ -383,13 +389,18 @@ const Settings = () => {
                         <p className="snapshot-summary">
                             This snapshot contains{' '}
                             <strong>{pendingSnapshot.summary.gear} gear items</strong>,{' '}
-                            <strong>{pendingSnapshot.summary.trips} trips</strong> and{' '}
-                            <strong>{pendingSnapshot.summary.links} quick links</strong>.
+                            <strong>{pendingSnapshot.summary.trips} trips</strong>,{' '}
+                            <strong>{pendingSnapshot.summary.links} quick links</strong> and{' '}
+                            <strong>
+                                {pendingSnapshot.summary.topics ?? 0} Knowledge Base topic
+                                {pendingSnapshot.summary.topics === 1 ? '' : 's'}
+                            </strong>.
                         </p>
                         <p className="snapshot-summary">
                             Importing replaces all of that here. It does not merge, and anything
-                            entered on this iPad since your last export is lost. A copy of the
-                            current database is kept on the device just in case.
+                            entered on this iPad since your last export is lost. Ask AI chats are
+                            merged instead, so this iPad keeps its own. A copy of the current
+                            database is kept on the device just in case.
                         </p>
                         <div className="modal-actions">
                             <button className="btn-secondary" onClick={() => setPendingSnapshot(null)}>

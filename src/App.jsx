@@ -14,9 +14,12 @@ import GearCatalog from "./components/GearCatalog.jsx";
 import FishingTrips from "./components/FishingTrips.jsx";
 import QuickLinks from "./components/QuickLinks.jsx";
 import Settings from "./components/Settings.jsx";
+import KnowledgeBase from "./components/knowledge/KnowledgeBase";
 import Modal from "./components/Modal.jsx";
 import ThemeToggle from "./components/ThemeToggle.jsx";
 import { IS_IOS } from "./shared/platform";
+import AskPanel from "./components/ask/AskPanel";
+import { focusFor, onDetailFocusChange } from "./components/ask/focus";
 
 const THEME_SETTING = "theme";
 
@@ -29,6 +32,14 @@ const App = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [showFirstRun, setShowFirstRun] = useState(false);
   const [theme, setTheme] = useState('dark');
+  const [askOpen, setAskOpen] = useState(false);
+  const [askFocus, setAskFocus] = useState(() => focusFor('dashboard'));
+
+  // Ask AI starts from what's on screen: the tab, or the trip or topic open on it.
+  useEffect(() => {
+    setAskFocus(focusFor(activeTab));
+    return onDetailFocusChange(() => setAskFocus(focusFor(activeTab)));
+  }, [activeTab]);
 
   // The palette is switched by data-theme on <html>; index.css holds both.
   // On the iPad the status bar text must follow too, or iOS keeps the system
@@ -138,6 +149,8 @@ const App = () => {
         />;
       case 'links':
         return <QuickLinks />;
+      case 'knowledge':
+        return <KnowledgeBase onOpenSettings={() => setActiveTab('settings')} />;
       case 'settings':
         return <Settings />;
       default:
@@ -173,10 +186,31 @@ const App = () => {
       <Sidebar activeTab={activeTab} setActiveTab={setActiveTab} />
       <main className="main-content">
         <div className="scroll-area">
+          <button
+            className={`ask-launch ${askOpen ? 'active' : ''}`}
+            onClick={() => setAskOpen((open) => !open)}
+            aria-pressed={askOpen}
+            title="Ask AI about your trips, gear and Knowledge Base"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z" />
+            </svg>
+            Ask AI
+          </button>
           <ThemeToggle theme={theme} onChange={changeTheme} />
           {renderContent()}
         </div>
       </main>
+      {askOpen && (
+        <AskPanel
+          focus={askFocus}
+          onClose={() => setAskOpen(false)}
+          onOpenSettings={() => {
+            setAskOpen(false);
+            setActiveTab('settings');
+          }}
+        />
+      )}
 
       <Modal
         isOpen={showFirstRun}

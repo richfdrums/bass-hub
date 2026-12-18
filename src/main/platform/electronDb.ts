@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import Database from 'better-sqlite3';
-import type { RunResult } from '../../shared/api';
+import type { RunResult, SnapshotSummary } from '../../shared/api';
 import type { SqlDatabase, SqlValue } from '../../core/platform';
 
 /** Must match the value src/core/db.ts writes (and SnapshotPlugin.swift checks). */
@@ -83,12 +83,52 @@ export function openElectronDb(dbPath: string): SqlDatabase {
   };
 }
 
+export type DatabaseSummary = SnapshotSummary;
+
+const SUMMARY_TABLES: Record<keyof DatabaseSummary, string> = {
+  gear: 'gear',
+  trips: 'trips',
+  links: 'quick_links',
+  topics: 'kb_topics',
+};
+
+/** Row counts for the restore dialog, or null if this isn't a Bass Hub database. */
+function countRows(db: Database.Database): DatabaseSummary | null {
+  const summary: DatabaseSummary = { gear: 0, trips: 0, links: 0, topics: 0 };
+  for (const key of Object.keys(SUMMARY_TABLES) as (keyof DatabaseSummary)[]) {
+    const table = SUMMARY_TABLES[key];
+    if (db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(table)) {
+      summary[key] = db.prepare(`SELECT COUNT(*) FROM ${table}`).pluck().get() as number;
+    } else if (key !== 'topics') {
+      return null;
+    }
+    // Snapshots from before the knowledge base have no topics, so zero is right.
+  }
+  return summary;
+}
+
+/** What's in the live database, or null if it can't be read: a restore may be the cure. */
+export function summarizeDatabase(dbPath: string): DatabaseSummary | null {
+  let db: Database.Database | null = null;
+  try {
+    db = new Database(dbPath, { readonly: true, fileMustExist: true });
+    return countRows(db);
+  } catch (err) {
+    console.error('Counting the current data failed:', err);
+    return null;
+  } finally {
+    db?.close();
+  }
+}
+
 /**
  * Checks a file picked in the restore dialog before it replaces the live DB, so
  * an incompatible snapshot is rejected instead of leaving the app unable to
  * start. Mirrors the iPad's validation in SnapshotPlugin.swift.
  */
-export function validateSnapshot(filePath: string): { ok: true } | { ok: false; error: string } {
+export function validateSnapshot(
+  filePath: string
+): { ok: true; summary: DatabaseSummary } | { ok: false; error: string } {
   let candidate: Database.Database | null = null;
   try {
     candidate = new Database(filePath, { readonly: true, fileMustExist: true });
@@ -104,7 +144,10 @@ export function validateSnapshot(filePath: string): { ok: true } | { ok: false; 
       };
     }
 
-    return { ok: true };
+    const summary = countRows(candidate);
+    if (!summary) return { ok: false, error: 'That file is not a Bass Hub database.' };
+
+    return { ok: true, summary };
   } catch (err) {
     return { ok: false, error: 'That file is not a readable database.' };
   } finally {

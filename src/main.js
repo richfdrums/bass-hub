@@ -1,9 +1,14 @@
-import { app, BrowserWindow, ipcMain, dialog } from 'electron';
+import { app, BrowserWindow, ipcMain, dialog, session } from 'electron';
 import path from 'node:path';
 import fs from 'node:fs';
 import started from 'electron-squirrel-startup';
+import { createAi } from './core/ai';
+import { createAsk } from './core/ask/ask';
+import { dumpChats, mergeChats } from './core/ask/store';
 import { backend, initBackend } from './core/backend';
-import { openElectronDb, validateSnapshot } from './main/platform/electronDb';
+import { keychainAiKeys } from './main/platform/aiKeys';
+import { createImporter } from './main/kb/importer';
+import { openElectronDb, summarizeDatabase, validateSnapshot } from './main/platform/electronDb';
 import { platform } from './core/platform';
 import dotenv from 'dotenv';
 // Load environment variables
@@ -37,6 +42,16 @@ const createWindow = () => {
 
   // Open the DevTools.
   // mainWindow.webContents.openDevTools();
+};
+
+/** Opens and migrates the database. Runs at startup, and again after a restore. */
+const openDatabase = async () => {
+  const dbPath = path.join(app.getPath('userData'), 'fishing_hub_v6.db');
+  await initBackend({
+    db: openElectronDb(dbPath),
+    appVersion: app.getVersion(),
+    dbPath,
+  });
 };
 
 // IPC Handlers
@@ -101,6 +116,83 @@ ipcMain.handle('get-setting', (_event, key) => backend.getSetting(key));
 
 ipcMain.handle('update-setting', (_event, key, value) => backend.updateSetting(key, value));
 
+// AI settings. Calls run here, so a saved key never reaches the page.
+const ai = createAi(keychainAiKeys(`${app.getName()} AI keys`));
+ipcMain.handle('get-ai-key-status', () => ai.getAiKeyStatus());
+ipcMain.handle('save-ai-key', (_event, provider, key) => ai.saveAiKey(provider, key));
+ipcMain.handle('delete-ai-key', (_event, provider) => ai.deleteAiKey(provider));
+ipcMain.handle('test-ai-key', (_event, provider) => ai.testAiKey(provider));
+ipcMain.handle('list-ai-models', (_event, provider) => ai.listAiModels(provider));
+ipcMain.handle('test-ai-model', (_event, task) => ai.testAiModel(task));
+
+const ask = createAsk(ai);
+ipcMain.handle('ask-chats', () => ask.askChats());
+ipcMain.handle('ask-chat', (_event, id) => ask.askChat(id));
+ipcMain.handle('ask-delete-chat', (_event, id) => ask.askDeleteChat(id));
+ipcMain.handle('ask-question', (event, runId, chatId, question, focus) =>
+  ask.askQuestion(runId, chatId, question, focus, (progress) => {
+    if (!event.sender.isDestroyed()) event.sender.send('ask-progress', runId, progress);
+  })
+);
+ipcMain.handle('ask-stop', (_event, runId) => ask.askStop(runId));
+
+// Knowledge Base. Reading is shared with the iPad; importing is Mac only.
+// The background queue tells every window when it moves, so lists can refresh.
+const { api: kb, queue: kbQueue, playlist: kbPlaylist } = createImporter(ai, () => {
+  for (const window of BrowserWindow.getAllWindows()) window.webContents.send('kb-queue-changed');
+});
+ipcMain.handle('kb-list-topics', () => backend.kbListTopics());
+ipcMain.handle('kb-get-topic', (_event, id) => backend.kbGetTopic(id));
+ipcMain.handle('kb-search', (_event, query) => backend.kbSearch(query));
+ipcMain.handle('kb-ytdlp-status', () => kb.kbYtdlpStatus());
+ipcMain.handle('kb-ytdlp-install', () => kb.kbYtdlpInstall());
+ipcMain.handle('kb-fetch-video', (_event, url) => kb.kbFetchVideo(url));
+ipcMain.handle('kb-fetch-article', (_event, url) => kb.kbFetchArticle(url));
+ipcMain.handle('kb-extract', (_event, sourceId) => kb.kbExtract(sourceId));
+ipcMain.handle('kb-get-extraction', (_event, sourceId) => kb.kbGetExtraction(sourceId));
+ipcMain.handle('kb-add-to-topics', (_event, sourceId, chosen) => kb.kbAddToTopics(sourceId, chosen));
+ipcMain.handle('kb-write-topic', (_event, topicId) => kb.kbWriteTopic(topicId));
+ipcMain.handle('kb-restore-previous', (_event, topicId) => kb.kbRestorePrevious(topicId));
+ipcMain.handle('kb-cancel', () => kb.kbCancel());
+ipcMain.handle('kb-list-videos', (_event, url) => kb.kbListVideos(url));
+ipcMain.handle('kb-queue', () => kb.kbQueue());
+ipcMain.handle('kb-queue-videos', (_event, videos) => kb.kbQueueVideos(videos));
+ipcMain.handle('kb-queue-writes', (_event, topics) => kb.kbQueueWrites(topics));
+ipcMain.handle('kb-queue-remove', (_event, id) => kb.kbQueueRemove(id));
+ipcMain.handle('kb-queue-clear', () => kb.kbQueueClear());
+ipcMain.handle('kb-queue-retry', (_event, id) => kb.kbQueueRetry(id));
+ipcMain.handle('kb-queue-pause', (_event, paused) => kb.kbQueuePause(paused));
+ipcMain.handle('kb-pending-review', () => kb.kbPendingReview());
+ipcMain.handle('kb-discard-source', (_event, sourceId) => kb.kbDiscardSource(sourceId));
+ipcMain.handle('kb-playlist', () => kb.kbPlaylist());
+ipcMain.handle('kb-set-playlist', (_event, url) => kb.kbSetPlaylist(url));
+ipcMain.handle('kb-remove-playlist', () => kb.kbRemovePlaylist());
+ipcMain.handle('kb-check-playlist', () => kb.kbCheckPlaylist());
+ipcMain.handle('kb-inbox', () => kb.kbInbox());
+ipcMain.handle('kb-inbox-approve', (_event, youtubeIds) => kb.kbInboxApprove(youtubeIds));
+ipcMain.handle('kb-inbox-dismiss', (_event, youtubeIds) => kb.kbInboxDismiss(youtubeIds));
+
+/**
+ * YouTube's embedded player refuses to play without a web address as the
+ * referrer (error 153), and the packaged app's page is a file:// one with
+ * none. Naming one on YouTube's own requests is enough; checked 2026-12-17.
+ */
+function allowYouTubeEmbeds() {
+  session.defaultSession.webRequest.onBeforeSendHeaders(
+    { urls: ['https://*.youtube.com/*', 'https://www.youtube-nocookie.com/*'] },
+    (details, callback) => {
+      if (!details.requestHeaders.Referer) details.requestHeaders.Referer = 'https://basshub.app/';
+      callback({ requestHeaders: details.requestHeaders });
+    }
+  );
+}
+
+/** One line per kind of data, so it's clear what a restore would take away. */
+const compareForRestore = (file, current) =>
+  [['Gear items', 'gear'], ['Trips', 'trips'], ['Quick links', 'links'], ['Knowledge base topics', 'topics']]
+    .map(([label, key]) => `${label}: ${file[key]} in the backup, ${current ? current[key] : 'unknown'} on this Mac`)
+    .join('\n');
+
 // Data Backup & Restore Handlers
 ipcMain.handle('export-database', async (event) => {
   const dbPath = platform().dbPath;
@@ -148,20 +240,29 @@ ipcMain.handle('import-database', async (event) => {
     try {
       const { response } = await dialog.showMessageBox({
         type: 'warning',
-        buttons: ['Cancel', 'Restore & Restart'],
+        buttons: ['Cancel', 'Restore'],
         defaultId: 0,
         title: 'Confirm Restore',
-        message: 'Restoring a backup will overwrite all current data. The application will restart to apply changes.',
-        detail: 'Make sure you have a current backup if you want to keep your existing data.'
+        message: 'Replace everything on this Mac with this backup?',
+        detail: `${compareForRestore(validation.summary, summarizeDatabase(dbPath))}\n\nNothing else is merged: anything else that is only on this Mac will be lost. Ask AI chats are merged, so this Mac keeps its own and gains the backup's.`
       });
 
       if (response === 1) {
         // Close first: copying over a file with an open handle is undefined
-        // behaviour, and on a bad copy the app would restart into a corrupt DB.
+        // behaviour. Then reopen in place, because after app.relaunch() macOS
+        // kills the new copy's window process along with the old app.
+        await kbQueue.suspend();
+        // Ask AI chats are merged, not replaced: each device keeps its own.
+        const chats = await dumpChats();
         await platform().db.close?.();
-        fs.copyFileSync(backupPath, dbPath);
-        app.relaunch();
-        app.exit(0);
+        try {
+          fs.copyFileSync(backupPath, dbPath);
+        } finally {
+          await openDatabase();
+          await mergeChats(chats);
+          await kbQueue.start();
+        }
+        for (const window of BrowserWindow.getAllWindows()) window.webContents.reload();
         return { success: true };
       }
     } catch (err) {
@@ -173,14 +274,14 @@ ipcMain.handle('import-database', async (event) => {
 });
 
 app.whenReady().then(async () => {
-  // Open and migrate the DB before any window can issue an IPC call.
-  const dbPath = path.join(app.getPath('userData'), 'fishing_hub_v6.db');
-  await initBackend({
-    db: openElectronDb(dbPath),
-    appVersion: app.getVersion(),
-    dbPath,
-  });
+  // Before any window can issue an IPC call.
+  await openDatabase();
+  // Carries on with any imports left queued when the app last quit.
+  await kbQueue.start();
+  // Looks for new videos in the watched playlist now and every hour.
+  kbPlaylist.start();
 
+  allowYouTubeEmbeds();
   createWindow();
 
   app.on('activate', () => {

@@ -2,6 +2,10 @@
 // Electron's preload implements it over IPC, the iPad implements it
 // in-process (src/ios/main.jsx). Keep in sync with the ipcMain handlers.
 
+import type { AiApi } from './ai';
+import type { AskApi } from './ask';
+import type { KbNativePlayerApi, KnowledgeApi, KnowledgeImportApi } from './kb';
+
 export interface RunResult {
   changes: number;
   lastInsertRowid: number;
@@ -87,7 +91,7 @@ export interface FileResult {
 }
 
 /** Database work shared by both shells. */
-export interface CoreApi {
+export interface CoreApi extends KnowledgeApi {
   getGear(): Promise<GearItem[]>;
   addGear(gear: Partial<GearItem>): Promise<RunResult>;
   updateGear(id: number, gear: Partial<GearItem>): Promise<RunResult>;
@@ -118,6 +122,8 @@ export interface SnapshotSummary {
   gear: number;
   trips: number;
   links: number;
+  /** Knowledge Base topics; zero in a snapshot from before the knowledge base. */
+  topics: number;
 }
 
 /**
@@ -131,8 +137,8 @@ export type PickSnapshotResult =
   | { status: 'ready'; path: string; summary: SnapshotSummary };
 
 /**
- * Whole-file snapshot exchange. iPad-only for now: the desktop moves data with
- * native open/save dialogs (DesktopApi) and is read-only by convention.
+ * Whole-file snapshot exchange. iPad-only for now: the Mac, which is the system
+ * of record, moves data with native open/save dialogs (DesktopApi).
  */
 export interface SnapshotApi {
   exportSnapshot(): Promise<FileResult>;
@@ -149,4 +155,10 @@ export interface DesktopApi {
   importDatabase(): Promise<FileResult>;
 }
 
-export type Api = CoreApi & DesktopApi & Partial<SnapshotApi>;
+export type Api = CoreApi &
+  DesktopApi &
+  Partial<SnapshotApi> &
+  AiApi &
+  AskApi &
+  Partial<KnowledgeImportApi> &
+  Partial<KbNativePlayerApi>;

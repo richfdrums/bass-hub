@@ -6,6 +6,7 @@ import type { CoreApi } from '../shared/api';
 import { setPlatform, type Platform } from './platform';
 import { gear, initSchema, links, settings, trips } from './db';
 import { extractGearDetails, extractGearImage, fetchPageTitle } from './extract';
+import { search as kbSearch, topics as kbTopics } from './kb/store';
 
 export async function initBackend(platformConfig: Platform): Promise<void> {
   setPlatform(platformConfig);
@@ -34,4 +35,8 @@ export const backend: CoreApi = {
   extractGearDetails: (url) => extractGearDetails(url),
   refreshGearImage: (url) => extractGearImage(url),
   fetchPageTitle: (url) => fetchPageTitle(url),
+
+  kbListTopics: () => kbTopics.list(),
+  kbGetTopic: (id) => kbTopics.get(id),
+  kbSearch: (query) => kbSearch(query),
 };

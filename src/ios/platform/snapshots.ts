@@ -3,6 +3,8 @@
 
 import { Share } from '@capacitor/share';
 import { Snapshot } from './plugins';
+import { initSchema } from '../../core/db';
+import { dumpChats, mergeChats } from '../../core/ask/store';
 import type { FileResult, PickSnapshotResult, SnapshotApi } from '../../shared/api';
 
 const describe = (err: unknown) =>
@@ -33,7 +35,13 @@ export const snapshots: SnapshotApi = {
 
   async applySnapshot(path: string): Promise<FileResult> {
     try {
+      // Ask AI chats are merged, not replaced: each device keeps its own and
+      // gains the snapshot's. The schema runs first, since an older snapshot
+      // may not have the chat tables yet.
+      const chats = await dumpChats();
       await Snapshot.replace({ path });
+      await initSchema();
+      await mergeChats(chats);
       return { success: true };
     } catch (err) {
       return { success: false, error: describe(err) };
