@@ -32,8 +32,9 @@ using the snapshot export and import that exist today.
 
 Snapshots still replace the whole file and never merge, which has two effects:
 
-- **Mac → iPad:** anything entered on the iPad since its last import is lost, such as a trip logged
-  at the lake. See [Open questions](#open-questions).
+- **Mac → iPad:** anything entered on the iPad since its last import is lost. The app isn't used at
+  the lake, so the only likely loss is gear added to the catalog on the iPad (decided 2026-12-17).
+  A better way to merge the two can come later.
 - **iPad → Mac:** still possible, but it would also put back the iPad's older copy of the knowledge
   base. The Mac's restore dialog will show what each side has before you confirm.
 
@@ -359,10 +360,5 @@ provider allows browser requests. If not, show the whole answer at once.
 
 ## Open questions
 
-1. **Will you still enter things on the iPad?** With the Mac as the system of record, gear or trips
-   entered on the iPad are lost at its next import, unless they're sent to the Mac first. Sending them
-   is only safe if nothing has changed on the Mac since the iPad's last import. If you log trips at
-   the lake, the fix is to let the Mac take only gear, trips and links from an iPad snapshot and keep
-   its own knowledge base. Decide before Phase 3.
-2. **Should Ask AI conversations be saved?** If so, they'd stay on the device where they happened.
+1. **Should Ask AI conversations be saved?** If so, they'd stay on the device where they happened.
    Decide before Phase 5.
