@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { clock } from '../../core/kb/captions';
@@ -30,9 +30,94 @@ const citedIds = (list: string): number[] =>
         return Array.from({ length: to - from + 1 }, (_, i) => from + i);
     });
 
-/** Turns [p12, p14] or [p12–p14] into a link the renderer below draws as timestamp chips. */
+/** Turns [p12, p14] or [p12–p14] into a link the renderer below draws as a footnote. */
 const markCitations = (markdown: string) =>
-    markdown.replace(CITATION, (_, list: string) => ` [cite](${CITE}${citedIds(list).join('-')})`);
+    markdown.replace(CITATION, (_, list: string) => `[cite](${CITE}${citedIds(list).join('-')})`);
+
+const PANEL_WIDTH = 380;
+
+interface FootnoteProps {
+    cited: KbPoint[];
+    sourceById: Map<number, KbSource>;
+    numberOf: Map<number, number>;
+    several: boolean;
+    onCite: (point: KbPoint, source: KbSource) => void;
+}
+
+/** A small number after a statement: how many moments back it. Clicking it lists them to play. */
+const Footnote = ({ cited, sourceById, numberOf, several, onCite }: FootnoteProps) => {
+    const [open, setOpen] = useState(false);
+    const [alignRight, setAlignRight] = useState(false);
+    const ref = useRef<HTMLSpanElement>(null);
+
+    useEffect(() => {
+        if (!open) return;
+        const close = (event: MouseEvent) => {
+            if (!ref.current?.contains(event.target as Node)) setOpen(false);
+        };
+        const escape = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') setOpen(false);
+        };
+        document.addEventListener('mousedown', close);
+        document.addEventListener('keydown', escape);
+        return () => {
+            document.removeEventListener('mousedown', close);
+            document.removeEventListener('keydown', escape);
+        };
+    }, [open]);
+
+    const toggle = () => {
+        const left = ref.current?.getBoundingClientRect().left ?? 0;
+        setAlignRight(left + PANEL_WIDTH > window.innerWidth - 24);
+        setOpen((o) => !o);
+    };
+
+    const moments = cited.flatMap((point) => {
+        const source = sourceById.get(point.sourceId);
+        return source ? [{ point, source }] : [];
+    });
+    if (moments.length === 0) return null;
+
+    return (
+        <span className="kb-fn" ref={ref}>
+            <button
+                type="button"
+                className="kb-fn-mark"
+                aria-expanded={open}
+                aria-label={`${moments.length} ${moments.length === 1 ? 'source moment' : 'source moments'}`}
+                onClick={toggle}
+            >
+                {moments.length}
+            </button>
+            {open && (
+                <span className={`kb-fn-panel ${alignRight ? 'align-right' : ''}`} role="dialog">
+                    {moments.map(({ point, source }) => {
+                        const label = point.startS !== null ? clock(point.startS) : source.type === 'article' ? 'web' : 'desc';
+                        return (
+                            <button
+                                key={point.id}
+                                type="button"
+                                className="kb-fn-row"
+                                title={`${source.title}${point.verified ? '' : ' (quote not found in the source, so this may be off)'}`}
+                                onClick={() => {
+                                    setOpen(false);
+                                    onCite(point, source);
+                                }}
+                            >
+                                <span className={`kb-cite ${point.verified ? '' : 'unverified'}`}>
+                                    {several && <span className="kb-cite-source">{numberOf.get(source.id)}</span>}
+                                    {label}
+                                    {!point.verified && '?'}
+                                </span>
+                                <span className="kb-fn-text">{point.text}</span>
+                            </button>
+                        );
+                    })}
+                </span>
+            )}
+        </span>
+    );
+};
 
 /**
  * A topic article. Raw HTML in the Markdown is ignored, and the only links
@@ -70,28 +155,7 @@ const ArticleBody = ({ markdown, points, sources, onCite, numbered = true, links
                     .split('-')
                     .map((id) => pointById.get(Number(id)))
                     .filter((p): p is KbPoint => Boolean(p));
-                return (
-                    <span className="kb-cites">
-                        {cited.map((point) => {
-                            const source = sourceById.get(point.sourceId);
-                            if (!source) return null;
-                            const label = point.startS !== null ? clock(point.startS) : source.type === 'article' ? 'web' : 'desc';
-                            return (
-                                <button
-                                    key={point.id}
-                                    type="button"
-                                    className={`kb-cite ${point.verified ? '' : 'unverified'}`}
-                                    onClick={() => onCite(point, source)}
-                                    title={`${source.title}${point.verified ? '' : ' (quote not found in the source, so this may be off)'}\n\n${point.text}`}
-                                >
-                                    {several && <span className="kb-cite-source">{numberOf.get(source.id)}</span>}
-                                    {label}
-                                    {!point.verified && '?'}
-                                </button>
-                            );
-                        })}
-                    </span>
-                );
+                return <Footnote cited={cited} sourceById={sourceById} numberOf={numberOf} several={several} onCite={onCite} />;
             },
             img: () => null,
         }),
