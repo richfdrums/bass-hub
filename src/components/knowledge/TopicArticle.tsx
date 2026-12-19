@@ -12,6 +12,64 @@ interface Props {
 
 type Busy = { label: string; started: number } | null;
 
+/** The article's details, behind an info button: sources, model, cost and tags. */
+const ArticleInfo = ({ lines, tags }: { lines: (string | false | null | undefined)[]; tags: string[] }) => {
+    const [open, setOpen] = useState(false);
+    const ref = useRef<HTMLSpanElement>(null);
+
+    useEffect(() => {
+        if (!open) return;
+        const away = (event: MouseEvent) => {
+            if (!ref.current?.contains(event.target as Node)) setOpen(false);
+        };
+        const escape = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') setOpen(false);
+        };
+        document.addEventListener('mousedown', away);
+        document.addEventListener('keydown', escape);
+        return () => {
+            document.removeEventListener('mousedown', away);
+            document.removeEventListener('keydown', escape);
+        };
+    }, [open]);
+
+    return (
+        <span className="kb-info" ref={ref}>
+            <button
+                type="button"
+                className="kb-info-btn"
+                aria-label="About this article"
+                aria-expanded={open}
+                title="About this article"
+                onClick={() => setOpen((o) => !o)}
+            >
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                    <circle cx="12" cy="12" r="9" />
+                    <path d="M12 11v5M12 8h.01" />
+                </svg>
+            </button>
+            {open && (
+                <span className="kb-info-panel" role="dialog" aria-label="About this article">
+                    {lines.filter(Boolean).map((line) => (
+                        <span key={line as string} className="kb-info-line">
+                            {line}
+                        </span>
+                    ))}
+                    {tags.length > 0 && (
+                        <span className="kb-topic-tags">
+                            {tags.map((g) => (
+                                <span key={g} className="kb-tag small">
+                                    {g}
+                                </span>
+                            ))}
+                        </span>
+                    )}
+                </span>
+            )}
+        </span>
+    );
+};
+
 const TopicArticle = ({ topicId, onBack, onOpenSettings }: Props) => {
     const [topic, setTopic] = useState<KbTopic | null | undefined>(undefined);
     const [play, setPlay] = useState<PlayRequest | null>(null);
@@ -102,9 +160,17 @@ const TopicArticle = ({ topicId, onBack, onOpenSettings }: Props) => {
 
             <div className="view-header kb-article-header">
                 <div className="view-title">
-                    <span className="view-eyebrow">
-                        {topic.sourceCount} source{topic.sourceCount === 1 ? '' : 's'}
-                        {topic.tags.length > 0 && ` · ${topic.tags.slice(0, 6).join(', ')}`}
+                    <span className="view-eyebrow kb-article-eyebrow">
+                        {topic.articleAt && day(topic.articleAt)}
+                        <ArticleInfo
+                            lines={[
+                                `${topic.sourceCount} source${topic.sourceCount === 1 ? '' : 's'}`,
+                                topic.article && `Written by ${modelName(topic.articleModel)}${cost ? ` · ${cost}` : ''}`,
+                                topic.newSourceCount > 0 &&
+                                    `${topic.newSourceCount} source${topic.newSourceCount === 1 ? ' was' : 's were'} added since`,
+                            ]}
+                            tags={topic.tags}
+                        />
                     </span>
                     <h1>{topic.name}</h1>
                 </div>
@@ -145,15 +211,7 @@ const TopicArticle = ({ topicId, onBack, onOpenSettings }: Props) => {
             {play && <VideoPlayer request={play} onClose={() => setPlay(null)} />}
 
             {topic.article ? (
-                <>
-                    <p className="kb-meta">
-                        Written {day(topic.articleAt)} by {modelName(topic.articleModel)}
-                        {cost && ` · ${cost}`}
-                        {topic.newSourceCount > 0 &&
-                            ` · ${topic.newSourceCount} source${topic.newSourceCount === 1 ? ' was' : 's were'} added since`}
-                    </p>
-                    <ArticleBody markdown={topic.article} points={topic.points} sources={topic.sources} onCite={onCite} />
-                </>
+                <ArticleBody markdown={topic.article} points={topic.points} sources={topic.sources} onCite={onCite} />
             ) : (
                 <p className="empty-state">
                     No article yet.{api ? ' Write one from this topic’s points.' : ' Articles are written on the Mac.'}

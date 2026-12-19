@@ -17,11 +17,22 @@ interface Props {
 
 const CITE = '#cite-';
 
-/** Turns [p12, p14] into a link the renderer below draws as timestamp chips. */
+/** One cited point, or a run of them: p12, or p12–p14 (models sometimes shorten lists that way). */
+const CITED_ITEM = String.raw`p\d+(?:\s*[–—-]\s*p?\d+)?`;
+const CITATION = new RegExp(String.raw`\s*\[(${CITED_ITEM}(?:\s*[,;]\s*${CITED_ITEM})*)\]`, 'g');
+/** The longest run expanded, so a typo can't make thousands of chips. */
+const MAX_RUN = 30;
+
+const citedIds = (list: string): number[] =>
+    list.split(/\s*[,;]\s*/).flatMap((item) => {
+        const [from, to] = item.split(/\s*[–—-]\s*/).map((n) => Number(n.replace(/^p/, '')));
+        if (to === undefined || to < from || to - from > MAX_RUN) return [from];
+        return Array.from({ length: to - from + 1 }, (_, i) => from + i);
+    });
+
+/** Turns [p12, p14] or [p12–p14] into a link the renderer below draws as timestamp chips. */
 const markCitations = (markdown: string) =>
-    markdown.replace(/\s*\[(p\d+(?:\s*,\s*p\d+)*)\]/g, (_, ids: string) =>
-        ` [cite](${CITE}${ids.split(/\s*,\s*/).map((id) => id.slice(1)).join('-')})`
-    );
+    markdown.replace(CITATION, (_, list: string) => ` [cite](${CITE}${citedIds(list).join('-')})`);
 
 /**
  * A topic article. Raw HTML in the Markdown is ignored, and the only links
