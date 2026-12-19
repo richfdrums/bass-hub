@@ -2754,8 +2754,11 @@ form.ai-controls .settings-input {
 .kb-article-eyebrow {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+  color: var(--text-main);
+  font-size: 0.9375rem;
 }
+
 
 .kb-info {
   position: relative;
@@ -2764,8 +2767,8 @@ form.ai-controls .settings-input {
 
 .kb-info-btn {
   display: inline-flex;
-  padding: 2px;
-  border: 0;
+  padding: 2px 6px;
+  border: 1px solid var(--border);
   border-radius: 999px;
   background: none;
   color: var(--text-dim);
@@ -2801,6 +2804,14 @@ form.ai-controls .settings-input {
 
 .kb-info-line {
   line-height: 1.4;
+}
+
+.kb-info-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
 }
 
 /* A card stretches to its grid row's tallest card; keep its chips at their own height, at the top */

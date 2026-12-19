@@ -13,7 +13,21 @@ interface Props {
 type Busy = { label: string; started: number } | null;
 
 /** The article's details, behind an info button: sources, model, cost and tags. */
-const ArticleInfo = ({ lines, tags }: { lines: (string | false | null | undefined)[]; tags: string[] }) => {
+interface InfoAction {
+    label: string;
+    onClick: () => void;
+    disabled?: boolean;
+}
+
+const ArticleInfo = ({
+    lines,
+    tags,
+    actions = [],
+}: {
+    lines: (string | false | null | undefined)[];
+    tags: string[];
+    actions?: InfoAction[];
+}) => {
     const [open, setOpen] = useState(false);
     const ref = useRef<HTMLSpanElement>(null);
 
@@ -43,9 +57,10 @@ const ArticleInfo = ({ lines, tags }: { lines: (string | false | null | undefine
                 title="About this article"
                 onClick={() => setOpen((o) => !o)}
             >
-                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                    <circle cx="12" cy="12" r="9" />
-                    <path d="M12 11v5M12 8h.01" />
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
+                    <circle cx="5" cy="12" r="1.8" />
+                    <circle cx="12" cy="12" r="1.8" />
+                    <circle cx="19" cy="12" r="1.8" />
                 </svg>
             </button>
             {open && (
@@ -61,6 +76,24 @@ const ArticleInfo = ({ lines, tags }: { lines: (string | false | null | undefine
                                 <span key={g} className="kb-tag small">
                                     {g}
                                 </span>
+                            ))}
+                        </span>
+                    )}
+                    {actions.length > 0 && (
+                        <span className="kb-info-actions">
+                            {actions.map((action) => (
+                                <button
+                                    key={action.label}
+                                    type="button"
+                                    className="btn-secondary kb-small"
+                                    disabled={action.disabled}
+                                    onClick={() => {
+                                        setOpen(false);
+                                        action.onClick();
+                                    }}
+                                >
+                                    {action.label}
+                                </button>
                             ))}
                         </span>
                     )}
@@ -170,23 +203,24 @@ const TopicArticle = ({ topicId, onBack, onOpenSettings }: Props) => {
                                     `${topic.newSourceCount} source${topic.newSourceCount === 1 ? ' was' : 's were'} added since`,
                             ]}
                             tags={topic.tags}
+                            actions={
+                                api && topic.hasArticle
+                                    ? [
+                                          ...(topic.newSourceCount === 0 ? [{ label: 'Rewrite', onClick: write, disabled: Boolean(busy) }] : []),
+                                          ...(topic.hasPrevious ? [{ label: 'Restore previous', onClick: restore, disabled: Boolean(busy) }] : []),
+                                      ]
+                                    : []
+                            }
                         />
                     </span>
                     <h1>{topic.name}</h1>
                 </div>
-                {api && (
+                {api && (!topic.hasArticle || topic.newSourceCount > 0) && (
                     <div className="header-actions">
-                        {topic.hasPrevious && (
-                            <button className="btn-secondary" onClick={restore} disabled={Boolean(busy)}>
-                                Restore previous
-                            </button>
-                        )}
                         <button className="btn-primary" onClick={write} disabled={Boolean(busy)}>
                             {!topic.hasArticle
                                 ? 'Write article'
-                                : topic.newSourceCount > 0
-                                  ? `Update · ${topic.newSourceCount} new source${topic.newSourceCount === 1 ? '' : 's'}`
-                                  : 'Update'}
+                                : `Update · ${topic.newSourceCount} new source${topic.newSourceCount === 1 ? '' : 's'}`}
                         </button>
                     </div>
                 )}
