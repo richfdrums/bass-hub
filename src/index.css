@@ -2711,7 +2711,34 @@ form.ai-controls .settings-input {
 
 /* Topic list */
 .kb-toolbar {
-  align-items: flex-start;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.kb-filters-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.kb-filters-btn.active {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.kb-filters-btn[aria-expanded="true"] .kb-filters-chevron {
+  transform: rotate(180deg);
+}
+
+.kb-filters-current {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kb-filters {
+  margin: -8px 0 20px;
 }
 
 .kb-tags,
