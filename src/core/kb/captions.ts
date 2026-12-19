@@ -1,5 +1,5 @@
 // Captions as stored in kb_sources.content, and checks of a point's quote
-// against them. Ported from the Phase 0 script (scripts/kb-spike/run.mjs).
+// against them.
 
 /** One caption word and the second it is spoken. */
 export type CaptionWord = [start: number, text: string];
