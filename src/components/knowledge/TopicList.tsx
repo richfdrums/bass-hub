@@ -39,11 +39,15 @@ const TopicList = ({ topics, canImport, onOpen, onImport, queuePanel }: Props) =
         };
     }, [query]);
 
-    /** Tags by how many topics use them, most used first. */
+    /** The 24 tags most topics use, in alphabetical order. */
     const tags = useMemo(() => {
         const counts = new Map<string, number>();
         for (const t of topics) for (const g of t.tags) counts.set(g, (counts.get(g) ?? 0) + 1);
-        return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([g]) => g);
+        return [...counts.entries()]
+            .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+            .slice(0, 24)
+            .map(([g]) => g)
+            .sort((a, b) => a.localeCompare(b));
     }, [topics]);
 
     const shown = useMemo(() => {
@@ -127,7 +131,7 @@ const TopicList = ({ topics, canImport, onOpen, onImport, queuePanel }: Props) =
 
                     {filtersOpen && (
                         <div id="kb-filters" className="kb-tags kb-filters">
-                            {tags.slice(0, 24).map((g) => (
+                            {tags.map((g) => (
                                 <button
                                     key={g}
                                     className={`kb-tag ${tag === g ? 'active' : ''}`}
