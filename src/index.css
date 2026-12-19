@@ -2750,6 +2750,70 @@ form.ai-controls .settings-input {
   min-width: 0;
 }
 
+/* The article's date, with its details behind an info button */
+.kb-article-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-main);
+  font-size: 0.9375rem;
+}
+
+
+.kb-info {
+  position: relative;
+  display: inline-flex;
+}
+
+.kb-info-btn {
+  display: inline-flex;
+  padding: 2px 6px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: none;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+
+.kb-info-btn:hover,
+.kb-info-btn[aria-expanded="true"] {
+  color: var(--accent);
+}
+
+.kb-info-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: max-content;
+  max-width: 360px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel-bg);
+  box-shadow: 0 12px 32px var(--shadow);
+  color: var(--text-main);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.kb-info-line {
+  line-height: 1.4;
+}
+
+.kb-info-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
 /* A card stretches to its grid row's tallest card; keep its chips at their own height, at the top */
 .kb-topic-tags {
   align-content: flex-start;
@@ -3041,8 +3105,74 @@ form.ai-controls .settings-input {
   font-weight: 700;
 }
 
-.kb-cites {
-  white-space: nowrap;
+.kb-fn {
+  position: relative;
+}
+
+.kb-fn-mark {
+  margin-left: 1px;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 600;
+  line-height: 1;
+  vertical-align: super;
+  cursor: pointer;
+}
+
+.kb-fn-mark:hover,
+.kb-fn-mark[aria-expanded="true"] {
+  text-decoration: underline;
+}
+
+.kb-fn-panel {
+  position: absolute;
+  top: 1.6em;
+  left: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: min(380px, 80vw);
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel-bg);
+  box-shadow: 0 12px 32px var(--shadow);
+  white-space: normal;
+}
+
+.kb-fn-panel.align-right {
+  left: auto;
+  right: 0;
+}
+
+.kb-fn-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--text-main);
+  font: inherit;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+}
+
+.kb-fn-row:hover {
+  background: rgba(var(--accent-rgb), 0.08);
+}
+
+.kb-fn-row .kb-cite {
+  flex-shrink: 0;
+  margin-left: 0;
 }
 
 .kb-cite {
