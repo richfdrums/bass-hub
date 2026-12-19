@@ -15,6 +15,7 @@ const TopicList = ({ topics, canImport, onOpen, onImport, queuePanel }: Props) =
     const [query, setQuery] = useState('');
     const [matches, setMatches] = useState<number[] | null>(null);
     const [tag, setTag] = useState<string | null>(null);
+    const [filtersOpen, setFiltersOpen] = useState(false);
 
     // Full-text search over names, other names, articles and points.
     useEffect(() => {
@@ -92,18 +93,23 @@ const TopicList = ({ topics, canImport, onOpen, onImport, queuePanel }: Props) =
             ) : (
                 <>
                     <div className="gear-toolbar kb-toolbar">
-                        <div className="kb-tags">
-                            {tags.slice(0, 24).map((g) => (
-                                <button
-                                    key={g}
-                                    className={`kb-tag ${tag === g ? 'active' : ''}`}
-                                    aria-pressed={tag === g}
-                                    onClick={() => setTag(tag === g ? null : g)}
-                                >
-                                    {g}
-                                </button>
-                            ))}
-                        </div>
+                        {tags.length > 0 && (
+                            <button
+                                className={`btn-secondary kb-filters-btn ${tag ? 'active' : ''}`}
+                                aria-expanded={filtersOpen}
+                                aria-controls="kb-filters"
+                                onClick={() => setFiltersOpen((open) => !open)}
+                            >
+                                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                                    <path d="M3 5h18l-7 8v6l-4-2v-4z" />
+                                </svg>
+                                Filters
+                                {tag && <span className="kb-filters-current">· {tag}</span>}
+                                <svg className="kb-filters-chevron" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                                    <path d="M6 9l6 6 6-6" />
+                                </svg>
+                            </button>
+                        )}
                         <label className="search-field">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                                 <circle cx="11" cy="11" r="7" />
@@ -118,6 +124,21 @@ const TopicList = ({ topics, canImport, onOpen, onImport, queuePanel }: Props) =
                             />
                         </label>
                     </div>
+
+                    {filtersOpen && (
+                        <div id="kb-filters" className="kb-tags kb-filters">
+                            {tags.slice(0, 24).map((g) => (
+                                <button
+                                    key={g}
+                                    className={`kb-tag ${tag === g ? 'active' : ''}`}
+                                    aria-pressed={tag === g}
+                                    onClick={() => setTag(tag === g ? null : g)}
+                                >
+                                    {g}
+                                </button>
+                            ))}
+                        </div>
+                    )}
 
                     {shown.length === 0 ? (
                         <p className="empty-state">Nothing matches.</p>
