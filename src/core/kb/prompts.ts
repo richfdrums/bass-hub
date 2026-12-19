@@ -1,6 +1,4 @@
-// Knowledge Base prompts, used by the app and by the Phase 0 script
-// (scripts/kb-spike/), which imports this file directly. Keep it free of
-// imports so plain Node can load it.
+// Knowledge Base prompts.
 
 export const EXTRACT_SYSTEM = `You turn a bass fishing video into notes for an experienced angler's personal knowledge base. You get the video's details and its transcript. A later step writes an article using only your notes, so anything you leave out is lost.
 

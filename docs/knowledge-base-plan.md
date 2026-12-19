@@ -52,8 +52,8 @@ Checked on 2026-12-16 with Stem Studio's yt-dlp (2026.08.19):
 | Are the captions accurate? | Mostly, but fishing terms are garbled: "demii" (Damiki), "rapola" (Rapala), "Seno" (Senko) |
 | Can we fetch Tactical Bassin's website? | The home page loads with a plain request and links to blog posts. Extracting an article's text is untested |
 
-The same video was then turned into a Strolling article by three models (`scripts/kb-spike/`), all
-through OpenRouter:
+The same video was then turned into a Strolling article by three models with a Phase 0 test script
+(since removed), all through OpenRouter:
 
 | Model | Words | Points | Cost | Time |
 |---|---|---|---|---|
