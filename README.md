@@ -2,9 +2,11 @@
 
 A local-first companion app for bass anglers: keep your tackle inventory and
 wishlist, plan and log trips, save the links you keep going back to, and check
-conditions on the water before you leave. It runs on macOS (Electron) and as a
-native iPad app (Capacitor) from one shared React codebase. Your data stays on
-your device in SQLite.
+conditions on the water before you leave. Turn fishing videos and articles into
+a Knowledge Base, and ask AI questions that draw on all of it. It runs on macOS
+(Electron) and as a native iPad app (Capacitor) from one shared React codebase.
+Your data is stored on your device in SQLite. The AI features are optional, use
+your own API key, and send what they need to the AI provider you choose.
 
 <p>
   <img src="doc/dashboard-dark.png" alt="Bass Hub dashboard in the dark theme" width="49%">
@@ -50,10 +52,45 @@ away.
 
 ![Links](doc/links.png)
 
+### Knowledge Base
+
+Give Bass Hub YouTube videos and web articles, and AI turns them into topic
+articles ("Strolling") that combine what every source says about a technique.
+
+- **Import** a video, a web article, or a batch picked from a playlist or
+  channel. Batches are read one at a time in the background, and the queue
+  picks up where it left off after a restart.
+- **Choose the topics.** AI suggests where each source belongs; you confirm
+  before anything is written.
+- **Check the sources.** Articles cite them with footnotes. A video citation
+  plays the video from that moment, and a web citation opens the page.
+- **Update when you want.** A topic shows how many new sources it has, and is
+  rewritten only when you ask. The previous version can be restored.
+- **Watch a playlist.** Link an unlisted YouTube playlist in Settings, and new
+  videos you add to it wait in an inbox until you approve or dismiss them.
+
+Importing and writing happen on the Mac. The iPad reads the finished articles
+and plays the cited videos.
+
+### Ask AI
+
+The **Ask AI** button on every screen opens a chat beside what you're looking
+at. It starts out focused on that screen, such as your gear or the trip you have
+open, and you can widen it to everything.
+
+To answer, it can look through your trips, gear and Knowledge Base, get the
+forecast and NOAA tides for a place and dates, and search the web for recent
+fishing reports. Answers cite the Knowledge Base, link to web pages, and keep
+the model's own general knowledge in a separate paragraph. Each one shows what
+was looked up and what it cost. Chats are saved, so you can come back to them.
+
+Ask AI works on both the Mac and the iPad.
+
 ### Settings
 
-Set your Google Maps API key, back up or restore the whole database, and fill
-in missing product photos for gear that has a product URL.
+Set your Google Maps and AI keys, choose the AI models, link the playlist to
+watch, back up or restore the whole database, and fill in missing product photos
+for gear that has a product URL.
 
 ![Settings](doc/settings.png)
 
@@ -85,6 +122,24 @@ To build the app:
 npm run package   # Bass Hub.app in out/
 npm run make      # distributable zip
 ```
+
+### Setting up AI
+
+Knowledge Base imports and Ask AI need an API key from
+[OpenRouter](https://openrouter.ai), [Anthropic](https://platform.claude.com),
+or both. The provider bills you for what you use.
+
+1. Under **Settings → AI**, paste a key and press **Save**. Saving also tests it.
+2. Pick a provider and model for each job: data extraction, writing and Ask AI.
+   The iPad only needs the Ask AI model.
+
+Keys are kept in the device's Keychain, never in the database, so backups and
+snapshots don't carry them. Enter them on each device.
+
+The first YouTube import downloads
+[yt-dlp](https://github.com/yt-dlp/yt-dlp), which fetches captions and video
+details, not the videos themselves. If YouTube imports stop working, update it
+under **Settings → Knowledge Base**.
 
 ## iPad app
 
@@ -134,7 +189,10 @@ file.
 2. **iPad → Mac:** **Share Snapshot** on the iPad, then **Restore from File** on
    the Mac.
 
-Importing **replaces** everything on the receiving device; it doesn't merge.
+Importing **replaces** everything on the receiving device, including the
+Knowledge Base; it doesn't merge. Ask AI chats are the exception: they're merged,
+so both devices' chats are kept. Treat the Mac as the main copy, since that's
+where the Knowledge Base is built.
 Both apps keep their last five automatic backups next to the database.
 
 The design notes and decisions behind the iPad port are in
@@ -150,6 +208,8 @@ The design notes and decisions behind the iPad port are in
 - **Electron Forge + Vite** for the Mac app; **Capacitor** for the iPad.
 - Weather from **Open-Meteo**, tides from **NOAA CO-OPS**, maps from the
   **Google Maps Embed API**.
+- AI through **OpenRouter** or **Anthropic**; YouTube captions through
+  **yt-dlp**.
 
 ```
 bass-hub/
@@ -157,17 +217,23 @@ bass-hub/
 │   ├── App.jsx          # app shell: navigation, theme
 │   ├── components/      # screens and widgets (shared by both apps)
 │   ├── core/            # database, backend API, Smart Add scraper (shared)
+│   │   ├── ai/          # OpenRouter and Anthropic clients
+│   │   ├── ask/         # Ask AI: prompts, lookups, saved chats
+│   │   └── kb/          # Knowledge Base: tables, extraction, writing
 │   ├── shared/          # API types, platform detection
-│   ├── main/            # Mac-only: better-sqlite3 adapter
+│   ├── main/            # Mac-only: better-sqlite3 adapter, Knowledge Base import
 │   ├── ios/             # iPad entry point and native plugin bindings
 │   ├── main.js          # Electron main process
 │   ├── preload.ts       # Electron preload bridge
 │   └── index.css        # all styles and theme tokens
 ├── ios/                 # Capacitor Xcode project (Swift plugins live here)
 ├── scripts/             # iPad icon and launch image generator
-├── docs/ipad-port.md    # iPad port notes
+├── docs/                # iPad port notes, Knowledge Base plan
 └── doc/                 # README screenshots
 ```
+
+The design and decisions behind the Knowledge Base and Ask AI are in
+[`docs/knowledge-base-plan.md`](docs/knowledge-base-plan.md).
 
 Contributor notes (architecture, conventions, how to add a feature on both
 platforms) are in [`CLAUDE.md`](CLAUDE.md) and [`AGENTS.md`](AGENTS.md).
