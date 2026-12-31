@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import ModelPicker, { priceLabel } from './ModelPicker';
 import { IS_IOS } from '../shared/platform';
+import { useEditingGuard } from '../shared/editing';
 import {
     AI_PROVIDERS,
     AI_TASKS,
@@ -38,6 +39,7 @@ interface KeyRowProps {
 const KeyRow = ({ provider, hint, onChanged }: KeyRowProps) => {
     const { label, keyPlaceholder } = AI_PROVIDERS[provider];
     const [draft, setDraft] = useState('');
+    useEditingGuard(draft !== '');
     const [busy, setBusy] = useState(false);
     const [result, setResult] = useState<AiResult | null>(null);
 

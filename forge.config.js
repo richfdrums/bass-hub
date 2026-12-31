@@ -12,6 +12,10 @@ module.exports = {
     asar: true,
     icon: './src/assets/icon',
     ...(signIdentity ? { osxSign: { identity: signIdentity } } : {}),
+    // Was Electron's default (com.electron.bass-hub), which macOS uses to
+    // find the app that owns the bass-hub:// links and other Bass Hub data.
+    appBundleId: 'com.richfredericks.basshub',
+    protocols: [{ name: 'Bass Hub link', schemes: ['bass-hub'] }],
   },
   rebuildConfig: {},
   makers: [

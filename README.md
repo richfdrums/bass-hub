@@ -142,6 +142,60 @@ The first YouTube import downloads
 details, not the videos themselves. If YouTube imports stop working, update it
 under **Settings → Knowledge Base**.
 
+## Add to the wishlist from the browser
+
+On a product page, send it to Bass Hub with one command. Bass Hub opens with the
+gear form filled in from the page and set to **Wishlist**. Nothing is saved until
+you click **Save**. If the product is already in your gear (owned or wishlist),
+Bass Hub shows that item instead.
+
+Both senders only open a link of the form `bass-hub://add?url=<encoded page address>`.
+Bass Hub accepts `http` and `https` addresses and ignores any other link. If a form is open when a link arrives, Bass Hub keeps your
+edits and shows **Product link waiting**. **Open now** leaves the form (unsaved
+changes are lost). **Dismiss** drops the link.
+
+### Mac: the `bhw` launcher
+
+1. Build the app (needs only macOS):
+
+   ```sh
+   npm run build:launcher
+   ```
+
+   This makes `launcher/build/BHW.app`. It has no window and no Dock icon.
+2. Copy it to Applications: `cp -R launcher/build/BHW.app /Applications/`
+3. Install a build of Bass Hub that includes this feature (`npm run package`),
+   and open it once, so macOS learns that Bass Hub handles `bass-hub://` links.
+4. Open a product page in Chrome or Safari. Open Alfred (or Spotlight), type
+   `bhw` and press Return.
+5. The first time, macOS asks whether BHW may control Chrome (or Safari). Click
+   **OK**. If you clicked Don't Allow, switch it on in System Settings > Privacy &
+   Security > Automation > BHW, then run `bhw` again.
+
+BHW uses the browser you were in last, so it works from Chrome or Safari when both are
+open. It shows a short message when it can't read a page: no browser window, a
+page that isn't a web page (a new tab, for example), or no permission.
+
+### iPad: the "Add to Bass Hub" Shortcut
+
+Build it in the Shortcuts app on the iPad:
+
+1. Open **Shortcuts**, tap **+** to make a new shortcut, and name it
+   **Add to Bass Hub**.
+2. Tap the shortcut's name at the top, then **Details** (or the ⓘ button). Turn on
+   **Show in Share Sheet**. Under **Share Sheet Types**, keep only **Safari web
+   pages** and **URLs**.
+3. Add these actions, in order:
+   1. **Get URLs from** *Shortcut Input*.
+   2. **URL Encode** the *URLs* (action "URL Encode", set to Encode).
+   3. **Text**: type `bass-hub://add?url=` and then tap the *URL Encoded Text* variable after it.
+   4. **Open URLs** with the *Text*.
+4. Tap **Done**.
+5. In Safari, open a product page, tap **Share**, pick **Add to Bass Hub**. Bass
+   Hub opens with the form filled in. iPadOS may ask once whether to open Bass Hub: tap **Open**.
+
+An iCloud link to install this shortcut will go here.
+
 ## iPad app
 
 The same interface runs natively on iPad, sharing the database code, the

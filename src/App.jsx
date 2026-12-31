@@ -17,6 +17,9 @@ import Settings from "./components/Settings.jsx";
 import KnowledgeBase from "./components/knowledge/KnowledgeBase";
 import Modal from "./components/Modal.jsx";
 import ThemeToggle from "./components/ThemeToggle.jsx";
+import LinkNotice from "./components/LinkNotice.jsx";
+import { findGearByUrl } from "./shared/deeplink";
+import { isEditing, useIsEditing } from "./shared/editing";
 import { IS_IOS } from "./shared/platform";
 import AskPanel from "./components/ask/AskPanel";
 import { focusFor, onDetailFocusChange } from "./components/ask/focus";
@@ -39,6 +42,12 @@ const App = () => {
   const [systemDark, setSystemDark] = useState(() => window.matchMedia(DARK_QUERY).matches);
   const [askOpen, setAskOpen] = useState(false);
   const [askFocus, setAskFocus] = useState(() => focusFor('dashboard'));
+  // A bass-hub:// product link: the address to fill the gear form from, the
+  // existing gear item to show instead, or one held back by an open form.
+  const [productUrl, setProductUrl] = useState(null);
+  const [openItemId, setOpenItemId] = useState(null);
+  const [waitingLink, setWaitingLink] = useState(null);
+  const formOpen = useIsEditing();
 
   const theme = themeMode === 'auto' ? (systemDark ? 'dark' : 'light') : themeMode;
 
@@ -131,6 +140,31 @@ const App = () => {
     if (goToSettings) setActiveTab("settings");
   };
 
+  // Product links. The shell has already checked the address; here the link
+  // either waits (a form is open) or goes to the gear screen, which shows the
+  // item already saved for that page, or else a new wishlist form.
+  const openProductLink = async (url) => {
+    setWaitingLink(null);
+    let existing;
+    try {
+      existing = findGearByUrl(await window.fishingApi.getGear(), url);
+    } catch (err) {
+      console.error('Product link: could not check the gear list:', err);
+    }
+    setActiveTab('gear');
+    if (existing) setOpenItemId(existing.id);
+    else setProductUrl(url);
+  };
+
+  useEffect(() => {
+    const subscribe = window.fishingApi.onProductLink;
+    if (!subscribe) return;
+    return subscribe((url) => {
+      if (isEditing()) setWaitingLink(url);
+      else openProductLink(url);
+    });
+  }, []);
+
   const navigateToSmartAdd = () => {
     setActiveTab('gear');
     setShouldShowSmartAdd(true);
@@ -153,6 +187,11 @@ const App = () => {
         return <GearCatalog
           initialShowSmartAdd={shouldShowSmartAdd}
           onSmartAddHandled={() => setShouldShowSmartAdd(false)}
+          initialUrl={productUrl}
+          initialListType="Wishlist"
+          onUrlHandled={() => setProductUrl(null)}
+          initialItemId={openItemId}
+          onItemHandled={() => setOpenItemId(null)}
           initialShowManualForm={shouldShowManualForm}
           onManualHandled={() => setShouldShowManualForm(false)}
         />;
@@ -224,6 +263,15 @@ const App = () => {
             setAskOpen(false);
             setActiveTab('settings');
           }}
+        />
+      )}
+
+      {waitingLink && (
+        <LinkNotice
+          url={waitingLink}
+          editing={formOpen}
+          onOpen={() => openProductLink(waitingLink)}
+          onDismiss={() => setWaitingLink(null)}
         />
       )}
 

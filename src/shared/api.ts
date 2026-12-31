@@ -155,8 +155,18 @@ export interface DesktopApi {
   importDatabase(): Promise<FileResult>;
 }
 
+/**
+ * `bass-hub://add?url=…` links, already checked by `parseDeepLink`. The shell
+ * holds a link until the UI subscribes, so one that opened the app is not lost.
+ * Returns the unsubscribe function.
+ */
+export interface LinkApi {
+  onProductLink(listener: (url: string) => void): () => void;
+}
+
 export type Api = CoreApi &
   DesktopApi &
+  Partial<LinkApi> &
   Partial<SnapshotApi> &
   AiApi &
   AskApi &

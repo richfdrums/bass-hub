@@ -16,6 +16,8 @@ import { createAi } from '../core/ai';
 import type { Fetch } from '../core/ai/client';
 import { createAsk } from '../core/ask/ask';
 import type { Api } from '../shared/api';
+import { App as CapacitorApp } from '@capacitor/app';
+import { parseDeepLink } from '../shared/deeplink';
 
 const DB_NAME = 'fishing_hub_v6.db';
 
@@ -69,6 +71,18 @@ function installApi(path: string): void {
     kbPlayerPlay: (options) => YouTubePlayer.play(options),
     kbPlayerPlace: (frame) => YouTubePlayer.place(frame),
     kbPlayerClose: () => YouTubePlayer.close(),
+
+    // bass-hub://add?url=... links. Capacitor keeps the one that launched the
+    // app until a listener asks for it, so a cold start is not lost.
+    onProductLink: (listener) => {
+      const handle = CapacitorApp.addListener('appUrlOpen', ({ url }) => {
+        const product = parseDeepLink(url);
+        if (product) listener(product);
+      });
+      return () => {
+        void handle.then((h) => h.remove());
+      };
+    },
 
     // Desktop-only until the photo-library override (P2).
     saveImage: async () => null,

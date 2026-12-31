@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import Modal from '../Modal.jsx';
+import { useEditingGuard } from '../../shared/editing';
 import type { KbErrorCode, KbExtraction, KbUsage, KbVideoList } from '../../shared/kb';
 import { dollars, elapsed, importApi, usageLine } from './format';
 import TopicRows, { chosenTopics, rowsFor, type TopicRow as Row } from './TopicRows';
@@ -50,6 +51,7 @@ const EMBEDS_SHOWN = 4;
 const ImportDialog = ({ onClose, onOpenTopic, onOpenSettings, onChanged }: Props) => {
     const api = importApi()!;
     const [url, setUrl] = useState('');
+    useEditingGuard(true);
     const [phase, setPhase] = useState<Phase>({ kind: 'url' });
     const [now, setNow] = useState(Date.now());
 
