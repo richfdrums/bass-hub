@@ -508,7 +508,7 @@ await test('engine: off by default, then on, changes flow, no echo, restore ever
   await as(ipad, () => ei.start());
   await as(mac, () => gear.add({ category: 'Rods', model: 'before sync' }));
   await as(mac, () => em.flush());
-  assert.ok(!fs.readdirSync(root).length, 'nothing is written while sync is off');
+  assert.ok(!fs.existsSync(root), 'nothing is written while sync is off');
   assert.equal((await as(mac, () => em.status())).state, 'off');
 
   await as(mac, () => em.setEnabled(true));
