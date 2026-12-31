@@ -21,7 +21,11 @@ import { IS_IOS } from "./shared/platform";
 import AskPanel from "./components/ask/AskPanel";
 import { focusFor, onDetailFocusChange } from "./components/ask/focus";
 
-const THEME_SETTING = "theme";
+// Stored under a new key so old saved choices (the retired "theme" key) are
+// ignored and everyone starts on Auto. Do not read or delete "theme".
+const THEME_SETTING = "theme_mode";
+const THEME_MODES = ['auto', 'light', 'dark'];
+const DARK_QUERY = '(prefers-color-scheme: dark)';
 
 const App = () => {
   const [activeTab, setActiveTab] = useState('dashboard');
@@ -31,9 +35,19 @@ const App = () => {
   const [mapsApiKey, setMapsApiKey] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [showFirstRun, setShowFirstRun] = useState(false);
-  const [theme, setTheme] = useState('dark');
+  const [themeMode, setThemeMode] = useState('auto');
+  const [systemDark, setSystemDark] = useState(() => window.matchMedia(DARK_QUERY).matches);
   const [askOpen, setAskOpen] = useState(false);
   const [askFocus, setAskFocus] = useState(() => focusFor('dashboard'));
+
+  const theme = themeMode === 'auto' ? (systemDark ? 'dark' : 'light') : themeMode;
+
+  useEffect(() => {
+    const media = window.matchMedia(DARK_QUERY);
+    const handleChange = (event) => setSystemDark(event.matches);
+    media.addEventListener('change', handleChange);
+    return () => media.removeEventListener('change', handleChange);
+  }, []);
 
   // Ask AI starts from what's on screen: the tab, or the trip or topic open on it.
   useEffect(() => {
@@ -57,7 +71,7 @@ const App = () => {
     (async () => {
       try {
         const saved = await window.fishingApi.getSetting(THEME_SETTING);
-        if (saved === 'light' || saved === 'dark') setTheme(saved);
+        if (THEME_MODES.includes(saved)) setThemeMode(saved);
       } catch (err) {
         console.error('Failed to load theme:', err);
       }
@@ -65,7 +79,8 @@ const App = () => {
   }, []);
 
   const changeTheme = (next) => {
-    setTheme(next);
+    if (!THEME_MODES.includes(next)) return;
+    setThemeMode(next);
     window.fishingApi.updateSetting(THEME_SETTING, next).catch((err) => {
       console.error('Failed to save theme:', err);
     });
@@ -197,7 +212,7 @@ const App = () => {
             </svg>
             Ask AI
           </button>
-          <ThemeToggle theme={theme} onChange={changeTheme} />
+          <ThemeToggle mode={themeMode} onChange={changeTheme} />
           {renderContent()}
         </div>
       </main>

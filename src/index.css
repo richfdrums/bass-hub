@@ -1,6 +1,7 @@
 /* Theme tokens. Dark is the default; [data-theme="light"] on <html> (set by
-   App from settings.theme) swaps the palette. --accent is brass for text and
-   lines; --accent-fill/--on-accent are for solid brass buttons. */
+   App from the active theme: the saved choice, or the system in Auto) swaps the
+   palette. --accent is brass for text and lines; --accent-fill/--on-accent are
+   for solid brass buttons. */
 :root {
   color-scheme: dark;
   --bg-color: #121110;
@@ -2620,7 +2621,7 @@ form.ai-controls .settings-input {
 [data-platform="ios"] .ask-launch {
   top: 16px;
   /* The iPad's theme switch is larger */
-  right: 118px;
+  right: 158px;
   height: 38px;
 }
 
@@ -3651,7 +3652,7 @@ form.ai-controls .settings-input {
   position: absolute;
   top: 4px;
   /* Left of the theme switch: .scroll-area's padding, the switch's width and a gap */
-  right: 126px;
+  right: 158px;
   z-index: 10000;
   display: flex;
   align-items: center;

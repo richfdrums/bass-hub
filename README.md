@@ -96,8 +96,9 @@ for gear that has a product URL.
 
 ### Light and dark themes
 
-Switch between the warm charcoal-and-brass dark theme and the ivory light theme
-with the sun/moon toggle in the top-right corner. Your choice is remembered.
+Choose Light, Auto or Dark with the switch in the top-right corner. Auto is the
+default and follows the system's light/dark setting live; Light gives the ivory
+theme and Dark the warm charcoal-and-brass theme. Your choice is remembered.
 
 ## Getting started (macOS)
 
