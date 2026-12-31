@@ -132,10 +132,17 @@ export async function extractGearDetails(url: string): Promise<ExtractResult> {
       brand = BRANDS.find((b) => title.toLowerCase().includes(b.toLowerCase())) || '';
     }
 
-    // Model - extract from title (remove brand)
-    let model = title.split('|')[0].split('-')[0].trim();
+    // Model - extract from title (remove brand). The title ends where the store
+    // name starts: at a pipe, or at a dash set apart by spaces. A hyphen inside
+    // a word is part of the name (Z-Man), so it must not cut the title.
+    let model = title.split('|')[0].split(/\s+[-\u2013\u2014]\s+|[\u2013\u2014]/)[0].trim();
     if (brand) {
-      model = model.replace(new RegExp(brand, 'gi'), '').trim();
+      const escaped = brand.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      model = model
+        .replace(new RegExp(escaped, 'gi'), '')
+        .replace(/^[\s:,\-\u2013\u2014]+/, '')
+        .replace(/\s{2,}/g, ' ')
+        .trim();
     }
 
     // Image Extraction
