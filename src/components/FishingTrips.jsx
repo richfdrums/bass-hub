@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useDetailFocus } from './ask/focus';
 import Modal from './Modal';
+import { useEditingGuard } from '../shared/editing';
 import TripCard from './TripCard';
 import TripForm from './TripForm';
 
@@ -120,6 +121,7 @@ const TripDetail = ({ trip, onBack, onEdit, onDelete, apiKey }) => {
 const FishingTrips = ({ selectedTripId, onTripSelectionHandled, mapsApiKey }) => {
     const [trips, setTrips] = useState([]);
     const [showAddForm, setShowAddForm] = useState(false);
+    useEditingGuard(showAddForm);
     const [editingId, setEditingId] = useState(null);
     const [selectedTrip, setSelectedTrip] = useState(null);
     // Ask AI, opened while a trip is shown, starts from that trip.

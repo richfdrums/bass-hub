@@ -3,6 +3,7 @@ import Modal from './Modal';
 import GearCard from './GearCard';
 import GearImage from './GearImage';
 import GearForm from './GearForm';
+import { useEditingGuard } from '../shared/editing';
 
 const CATEGORIES = {
     RODS: 'Rods',
@@ -120,7 +121,7 @@ const GearDetail = ({ item, onBack, onEdit, onDelete }) => {
     );
 };
 
-const GearCatalog = ({ initialShowSmartAdd, onSmartAddHandled, initialUrl, initialListType, onUrlHandled, initialShowManualForm, onManualHandled }) => {
+const GearCatalog = ({ initialShowSmartAdd, onSmartAddHandled, initialUrl, initialListType, onUrlHandled, initialItemId, onItemHandled, initialShowManualForm, onManualHandled }) => {
     const [gear, setGear] = useState([]);
     // activeCategory filters the grid (may be ALL); formCategory is the category
     // of the item being added or edited.
@@ -139,6 +140,7 @@ const GearCatalog = ({ initialShowSmartAdd, onSmartAddHandled, initialUrl, initi
     const [lastExtractedUrl, setLastExtractedUrl] = useState('');
     const [lightboxImage, setLightboxImage] = useState(null);
     const [selectedItem, setSelectedItem] = useState(null);
+    useEditingGuard(showForm);
 
     const loadGear = async () => {
         const data = await window.fishingApi.getGear();
@@ -156,6 +158,7 @@ const GearCatalog = ({ initialShowSmartAdd, onSmartAddHandled, initialUrl, initi
             setFormData(initialUrl ? { url: initialUrl, is_wishlist: 1 } : { is_wishlist: defaultIsWishlist });
             setFormCategory(activeCategory === ALL ? CATEGORIES.RODS : activeCategory);
             setEditingId(null);
+            setSelectedItem(null); // the form sits behind the detail view
             setShowForm(true);
 
             if (initialUrl) {
@@ -166,6 +169,17 @@ const GearCatalog = ({ initialShowSmartAdd, onSmartAddHandled, initialUrl, initi
             if (initialShowManualForm) onManualHandled();
         }
     }, [initialUrl, initialShowSmartAdd, initialShowManualForm]);
+
+    // A link for a product that is already saved shows that item.
+    useEffect(() => {
+        if (!initialItemId) return;
+        const item = gear.find(g => g.id === initialItemId);
+        if (!item) return;
+        setShowForm(false);
+        setActiveList(item.is_wishlist ? LIST_TYPES.WISHLIST : LIST_TYPES.OWNED);
+        setSelectedItem(item);
+        onItemHandled();
+    }, [initialItemId, gear]);
 
     const handleFile = async (file) => {
         if (file && file.type.startsWith('image/')) {

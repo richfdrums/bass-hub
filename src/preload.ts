@@ -28,6 +28,17 @@ const api: Api = {
   getMapsApiKey: () => ipcRenderer.invoke('get-maps-api-key'),
   exportDatabase: () => ipcRenderer.invoke('export-database'),
   importDatabase: () => ipcRenderer.invoke('import-database'),
+
+  // Tells the main process the UI can take a link, which sends any it was
+  // holding (the one that opened the app) and then each new one as it arrives.
+  onProductLink: (listener) => {
+    const handler = (_event: unknown, url: string) => listener(url);
+    ipcRenderer.on('product-link', handler);
+    void ipcRenderer.invoke('product-link-ready');
+    return () => {
+      ipcRenderer.removeListener('product-link', handler);
+    };
+  },
   getSetting: (key) => ipcRenderer.invoke('get-setting', key),
   updateSetting: (key, value) => ipcRenderer.invoke('update-setting', key, value),
 

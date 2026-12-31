@@ -10,6 +10,7 @@ import { keychainAiKeys } from './main/platform/aiKeys';
 import { createImporter } from './main/kb/importer';
 import { openElectronDb, summarizeDatabase, validateSnapshot } from './main/platform/electronDb';
 import { platform } from './core/platform';
+import { parseDeepLink } from './shared/deeplink';
 import dotenv from 'dotenv';
 // Load environment variables
 dotenv.config();
@@ -18,6 +19,52 @@ dotenv.config();
 if (started) {
   app.quit();
 }
+
+// bass-hub://add?url=... links. macOS sends them as 'open-url', including the
+// one that launches the app, so the listener is registered at load, before
+// 'ready'. A link is held until the window's UI has said it can take one.
+let pendingLinks = [];
+let linkReady = false;
+// True once startup (database open, first window created) is finished. Until
+// then a link only waits: 'ready' can fire while the database is still opening.
+let startupDone = false;
+
+const firstWindow = () => BrowserWindow.getAllWindows()[0];
+
+const deliverLinks = () => {
+  const window = firstWindow();
+  if (!linkReady || !window || window.isDestroyed()) return;
+  for (const url of pendingLinks.splice(0)) window.webContents.send('product-link', url);
+};
+
+const showWindow = () => {
+  const window = firstWindow();
+  if (!window) return;
+  if (window.isMinimized()) window.restore();
+  window.show();
+  window.focus();
+  app.focus({ steal: true });
+};
+
+app.on('open-url', (event, rawUrl) => {
+  event.preventDefault();
+  const url = parseDeepLink(rawUrl);
+  if (!url) return; // not an add link, or not a web address: ignored
+  pendingLinks = [url]; // the latest link replaces any the UI has not taken yet
+  if (!startupDone) return; // startup opens the window; the UI asks for the link
+  if (!firstWindow()) {
+    createWindow(); // running with no window: the new UI announces itself
+  } else {
+    showWindow();
+    deliverLinks();
+  }
+});
+
+ipcMain.handle('product-link-ready', (event) => {
+  if (event.sender !== firstWindow()?.webContents) return;
+  linkReady = true;
+  deliverLinks();
+});
 
 const createWindow = () => {
   // Create the browser window.
@@ -31,6 +78,13 @@ const createWindow = () => {
       webSecurity: false, // Allow local image display
     },
     icon: path.join(__dirname, '../../src/assets/icon.icns'),
+  });
+
+  // A new page (first load or reload) has to announce itself before it is sent
+  // a link. Only a main-frame navigation counts: a map or video iframe loading
+  // must not stop links, because the page does not announce itself again.
+  mainWindow.webContents.on('did-start-navigation', (details) => {
+    if (details.isMainFrame && !details.isSameDocument) linkReady = false;
   });
 
   // and load the index.html of the app.
@@ -283,6 +337,7 @@ app.whenReady().then(async () => {
 
   allowYouTubeEmbeds();
   createWindow();
+  startupDone = true;
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {

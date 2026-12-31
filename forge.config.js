@@ -4,7 +4,11 @@ const { FuseV1Options, FuseVersion } = require('@electron/fuses');
 module.exports = {
   packagerConfig: {
     asar: true,
-    icon: './src/assets/icon'
+    icon: './src/assets/icon',
+    // Was Electron's default (com.electron.bass-hub), which macOS uses to
+    // find the app that owns the bass-hub:// links and other Bass Hub data.
+    appBundleId: 'com.richfredericks.basshub',
+    protocols: [{ name: 'Bass Hub link', schemes: ['bass-hub'] }],
   },
   rebuildConfig: {},
   makers: [

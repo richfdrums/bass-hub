@@ -1,9 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import Modal from './Modal';
+import { useEditingGuard } from '../shared/editing';
 
 const QuickLinks = () => {
     const [links, setLinks] = useState([]);
     const [showAddForm, setShowAddForm] = useState(false);
+    useEditingGuard(showAddForm);
     const [editingId, setEditingId] = useState(null);
     const [newLink, setNewLink] = useState({ title: '', url: '', category: 'Other' });
 

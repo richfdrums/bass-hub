@@ -12,6 +12,7 @@
     "build:ios": "vite build -c vite.ios.config.mjs && cap sync ios",
     "typecheck": "tsc -p tsconfig.node.json && tsc -p tsconfig.web.json",
     "lint": "echo \"No linting configured\"",
+    "build:launcher": "launcher/build.sh",
     "assets:ios": "swiftc -O scripts/ios-assets.swift -o /tmp/ios-assets && /tmp/ios-assets"
   },
   "keywords": [],
@@ -42,6 +43,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.22.0",
+    "@capacitor/app": "8.1.3",
     "@capacitor/core": "8.5.3",
     "@capacitor/filesystem": "8.1.5",
     "@capacitor/ios": "8.5.3",
