@@ -19,8 +19,15 @@ const CONTAINER = 'iCloud~com~richfredericks~basshub';
 const SF_DATALESS = 0x40000000;
 const POLL_MS = 30_000;
 
+/**
+ * BASSHUB_SYNC_FOLDER points the app at an ordinary folder instead of iCloud.
+ * It is how two test copies of the app sync with each other without touching
+ * the real iCloud folder.
+ */
+const override = () => process.env.BASSHUB_SYNC_FOLDER || null;
+
 export function cloudFolderPath(): string {
-  return path.join(os.homedir(), 'Library', 'Mobile Documents', CONTAINER, 'Documents');
+  return override() ?? path.join(os.homedir(), 'Library', 'Mobile Documents', CONTAINER, 'Documents');
 }
 
 function run(file: string, args: string[]): Promise<string> {
@@ -82,7 +89,7 @@ export const icloudFolder: CloudFolder = {
   async status(): Promise<CloudStatus> {
     const folder = cloudFolderPath();
     try {
-      await fs.promises.access(path.dirname(folder));
+      if (!override()) await fs.promises.access(path.dirname(folder));
     } catch (err) {
       const code = (err as NodeJS.ErrnoException).code;
       return {

@@ -45,6 +45,11 @@ export interface ICloudPlugin {
   fetch(opts: { path: string }): Promise<{ path: string }>;
   put(opts: { path: string; source: string }): Promise<void>;
   remove(opts: { path: string }): Promise<void>;
+  paths(): Promise<{ temp: string; backups: string }>;
+  localGet(opts: { key: string }): Promise<{ value: string | null }>;
+  localSet(opts: { key: string; value: string }): Promise<void>;
+  /** Deletes a file in the app's temporary folder; anything else is ignored. */
+  discard(opts: { path: string }): Promise<void>;
   startWatching(): Promise<void>;
   stopWatching(): Promise<void>;
   /** `changed`: the folder's whole file list, when iCloud reports a change. */

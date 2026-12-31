@@ -244,7 +244,11 @@ public class ICloudPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "put", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "remove", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "startWatching", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "stopWatching", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "stopWatching", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "paths", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "localGet", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "localSet", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "discard", returnType: CAPPluginReturnPromise)
     ]
 
     let folder = ICloudFolder()
@@ -317,6 +321,44 @@ public class ICloudPlugin: CAPPlugin, CAPBridgedPlugin {
 
     @objc func stopWatching(_ call: CAPPluginCall) {
         folder.stopWatching()
+        call.resolve()
+    }
+
+    // MARK: Sync's local helpers (not iCloud)
+
+    /// Where sync may make scratch files, and where backups live.
+    @objc func paths(_ call: CAPPluginCall) {
+        try? FileManager.default.createDirectory(at: DbPaths.backups, withIntermediateDirectories: true)
+        let temp = FileManager.default.temporaryDirectory.appendingPathComponent("sync", isDirectory: true)
+        try? FileManager.default.createDirectory(at: temp, withIntermediateDirectories: true)
+        call.resolve(["temp": temp.path, "backups": DbPaths.backups.path])
+    }
+
+    /// Small values kept outside the database (device id, on/off), so restoring
+    /// a backup never copies them. Not in iCloud.
+    @objc func localGet(_ call: CAPPluginCall) {
+        guard let key = call.getString("key") else { call.reject("No key given."); return }
+        let value = UserDefaults.standard.string(forKey: "sync.\(key)")
+        call.resolve(["value": value.map { $0 as Any } ?? NSNull()])
+    }
+
+    @objc func localSet(_ call: CAPPluginCall) {
+        guard let key = call.getString("key"), let value = call.getString("value") else {
+            call.reject("No key or value given.")
+            return
+        }
+        UserDefaults.standard.set(value, forKey: "sync.\(key)")
+        call.resolve()
+    }
+
+    /// Deletes a scratch or fetched file, only inside the temporary directory.
+    @objc func discard(_ call: CAPPluginCall) {
+        guard let path = call.getString("path"),
+              path.hasPrefix(FileManager.default.temporaryDirectory.path) || path.hasPrefix(NSTemporaryDirectory()) else {
+            call.resolve()
+            return
+        }
+        try? FileManager.default.removeItem(atPath: path)
         call.resolve()
     }
 }
