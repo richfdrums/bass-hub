@@ -5,13 +5,15 @@ const { FuseV1Options, FuseVersion } = require('@electron/fuses');
 // signed, builds anywhere, and works, but macOS refuses it access to the iCloud
 // folder (~/Library/Mobile Documents). `npm run package:signed` sets the
 // variable from this Mac's code-signing identity; nothing personal is stored here.
+// Apple's timestamp server is skipped: it is asked once per file, which takes
+// minutes, and only notarized apps need it.
 const signIdentity = process.env.BASSHUB_SIGN_IDENTITY;
 
 module.exports = {
   packagerConfig: {
     asar: true,
     icon: './src/assets/icon',
-    ...(signIdentity ? { osxSign: { identity: signIdentity } } : {}),
+    ...(signIdentity ? { osxSign: { identity: signIdentity, optionsForFile: () => ({ timestamp: 'none' }) } } : {}),
     // Was Electron's default (com.electron.bass-hub), which macOS uses to
     // find the app that owns the bass-hub:// links and other Bass Hub data.
     appBundleId: 'com.richfredericks.basshub',
