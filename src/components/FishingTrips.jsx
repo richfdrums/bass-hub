@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useDetailFocus } from './ask/focus';
 import Modal from './Modal';
 import { useEditingGuard } from '../shared/editing';
+import { useDataRefresh } from '../shared/refresh';
 import TripCard from './TripCard';
 import TripForm from './TripForm';
 
@@ -126,7 +127,7 @@ const FishingTrips = ({ selectedTripId, onTripSelectionHandled, mapsApiKey }) =>
     const [selectedTrip, setSelectedTrip] = useState(null);
     // Ask AI, opened while a trip is shown, starts from that trip.
     useDetailFocus(selectedTrip?.id
-        ? { kind: 'trip', id: selectedTrip.id, label: [selectedTrip.location, selectedTrip.start_date].filter(Boolean).join(', ') }
+        ? { kind: 'trip', uid: selectedTrip.uid, label: [selectedTrip.location, selectedTrip.start_date].filter(Boolean).join(', ') }
         : null);
     const [tempLink, setTempLink] = useState('');
 
@@ -151,6 +152,13 @@ const FishingTrips = ({ selectedTripId, onTripSelectionHandled, mapsApiKey }) =>
     useEffect(() => {
         loadTrips();
     }, []);
+
+    // After a sync: reload in place, keeping the open trip if it still exists.
+    useDataRefresh(async () => {
+        const data = await window.fishingApi.getTrips();
+        setTrips(data);
+        setSelectedTrip((current) => (current ? data.find((t) => t.id === current.id) ?? null : current));
+    });
 
     useEffect(() => {
         if (selectedTripId && trips.length > 0) {

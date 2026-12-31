@@ -20,13 +20,81 @@ existing macOS Electron app, following the pattern already proven in
 
 ---
 
+## iCloud sync (issue 22)
+
+**Status: built on `feat/icloud-sync`.** This reverses decision 3 ("no sync engine") and the
+"snapshots only" notes in Phase 6 below, which describe how the iPad port first shipped.
+
+**How it works.** Each device keeps its own local database. Sync is off until it is turned on in
+Settings, once on each device. While on, a device writes a complete copy of what syncs to
+`device-<device-id>.db` at the top of the app's iCloud folder (`iCloud.com.richfredericks.basshub`), and merges the
+other device's copy into its own. Only a device writes its own file, so two devices never conflict over one.
+The live database is never in iCloud.
+
+- **Code:** `src/core/sync/` (`tables.ts` what syncs, `triggers.ts` change tracking, `copy.ts` the outgoing
+  copy, `merge.ts` the merge, `restore.ts`, `engine.ts` the loop). The shells give the engine a `SyncHost`
+  (`src/main/platform/syncHost.ts`, `src/ios/platform/syncHost.ts`) and a `CloudFolder`
+  (`src/core/cloudFolder.ts`, Mac `icloudFolder.ts`, iPad `ICloudPlugin.swift`).
+- **Schema version 2.** Gear, trips and quick links have `uid` (unique), `updated_at` and `deleted_at`;
+  settings have `updated_at`. Deleting sets `deleted_at`: every list, count, search, brand lookup and Ask AI
+  tool hides marked rows. Rows from before get the uid `legacy:<table>:<old id>:<created_at>`, so two devices
+  that already share an item compute the same uid and the first sync needs no matching. They also get a fixed
+  old `updated_at`, a millisecond later on the Mac: where a shared item differs the Mac wins, and any real edit
+  beats both. A chat about a trip names the trip's uid. Version 1 backups are still accepted and migrate when
+  opened.
+- **What syncs:** gear, trips and links (item by item, newest `updated_at` wins the whole row, strictly newer
+  only); Ask AI chats (the `mergeChats` rules); a short list of settings (`SHARED_SETTINGS`: the three AI model
+  choices and the weather location); the Knowledge Base, Mac to iPad only, replaced as a set with the same ids
+  so `kb_search` stays right. **Never:** the Google Maps key and other settings, `image_path`, the import queue
+  and inbox, AI keys, the local numeric ids.
+- **The outgoing copy is built from an allowlist.** A new file is attached and only the listed tables, columns
+  and settings are created in it (`CREATE TABLE ... AS SELECT`), plus a `meta` table (device id, name,
+  platform, schema version, time, Knowledge Base revision, restore id). Nothing is deleted from a full copy,
+  because a deleted value can survive in SQLite's free pages.
+- **A merge is one `exec` string** (`BEGIN IMMEDIATE ... COMMIT`) after `ATTACH`. The async `transaction()`
+  lets other writes slip in between awaits; one exec cannot be interleaved, and on the iPad it saves thousands
+  of bridge calls. Failure rolls back and detaches. Integrity and schema version are checked first; a copy
+  from a newer version is skipped and the card says this device needs updating.
+- **No echo.** Triggers on the synced tables bump `sync_state.changes`; a device publishes when `changes` is
+  not `published`, three seconds after changes stop, and when the app goes to the background or quits. A merge
+  sets `sync_state.merging` for its whole transaction, so the triggers stay quiet and a merge is never a
+  change to publish. Incoming copies are checked at launch, on coming to the front, and when the folder changes.
+- **Outside the database:** the device id, the on/off switch, and what was last seen from the other device live
+  in a file next to the database on the Mac and in `UserDefaults` on the iPad, so restoring or importing a
+  database never copies them.
+- **Turning it on** first saves `keep-before-sync-*.db` in `backups/`; rolling backups only prune
+  `basshub-*.db`, so `keep-*` files stay.
+- **Restore everywhere.** With sync on, restoring a backup (either device) makes it the current version on
+  both: the device catches up first, keeps `keep-before-restore-*.db`, replaces the file, stamps every restored
+  item with the current time and inserts delete markers for items that were here and aren't in the backup. The
+  other device sees the restore id and keeps `keep-before-restore-elsewhere-*.db` before merging. Chats still
+  merge. A restore on the iPad does not change the Mac's Knowledge Base; the Mac's replaces the iPad's again at
+  the next sync. With sync off, restore works as it always did.
+- **Refresh.** After a merge changed something the shell tells the page (`onDataChanged`); lists reload in
+  place (`useDataRefresh`), never while a form is open (the editing guard), and an open detail view stays
+  when its item still exists.
+- **Mac needs a signed build.** macOS lets only a signed app into `~/Library/Mobile Documents`: use
+  `npm run package:signed` (Apple Development identity in the login keychain). The first launch asks for the
+  Keychain item once; choose **Always Allow**. `BASSHUB_SYNC_FOLDER=<folder>` points a Mac build at a plain
+  folder instead of iCloud, for testing two copies without touching the real one.
+- **Known limits.** Newest wins by wall clock, so a badly wrong clock on one device can win unfairly. An item
+  deleted on one device *before* it moved to version 2 has no marker, so a device that still has it brings it
+  back at the first sync. A reinstalled iPad has a new device id, and the old id's copy stays in the folder
+  (harmless, older). Two Macs are not supported. Photos (`image_path`) don't sync.
+- **Tests:** `npm test` runs migration, copy, merge, restore and the engine against real SQLite files
+  (`tests/sync.test.ts`); `npm test -- --real <mac.db> <ipad.db>` also runs the migration and first sync on
+  copies of two real databases and lists possible duplicates.
+
+
+---
+
 ## Decisions
 
 | # | Decision | Choice |
 |---|---|---|
 | 1 | iPad navigation | **Collapsible sidebar → icon rail** (same nav component as desktop, collapsed on iPad) |
 | 2 | Images | **Remote-first**: scrape and store the TW image URL, no copy. Local override (camera/library) is **P2**. See [Phase 4](#phase-4--remote-images) |
-| 3 | Data movement | **No sync engine.** Manual snapshot exchange only: the iPad imports from the Mac, and can export a snapshot back. **The Mac is the system of record** (changed 2026-12-16; it was the iPad). See [Phase 6](#phase-6--data-movement-manual-snapshots) |
+| 3 | Data movement | **Superseded by [iCloud sync](#icloud-sync-issue-22).** Was: **No sync engine.** Manual snapshot exchange only: the iPad imports from the Mac, and can export a snapshot back. **The Mac is the system of record** (changed 2026-12-16; it was the iPad). See [Phase 6](#phase-6--data-movement-manual-snapshots) |
 | 4 | Signing | Paid Developer Program team, **yearly reinstalls** (was a free Personal Team with 7-day reinstalls) |
 | 5 | TypeScript | Incremental — typed seams now, components later, see [TypeScript](#typescript) |
 | 6 | Bundle ID / name | `com.richfredericks.basshub` / "Bass Hub" |
@@ -269,6 +337,9 @@ and `convertFileSrc` (unproven here, but out of the v1 critical path).
       multitasking for no gain. `TARGETED_DEVICE_FAMILY = 2` keeps it iPad-only
 
 ### Phase 6 — Data movement (manual snapshots)
+
+> **Superseded** by [iCloud sync](#icloud-sync-issue-22). Snapshots remain as **backups** (Export and
+> Restore); they are no longer how data moves between devices.
 
 > **Decided.** No sync engine, no app-owned iCloud container, and no live database in a
 > synced folder. The folder is where snapshots *travel*, not where the database lives.

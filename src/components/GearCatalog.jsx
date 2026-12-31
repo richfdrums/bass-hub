@@ -4,6 +4,7 @@ import GearCard from './GearCard';
 import GearImage from './GearImage';
 import GearForm from './GearForm';
 import { useEditingGuard } from '../shared/editing';
+import { useDataRefresh } from '../shared/refresh';
 
 const CATEGORIES = {
     RODS: 'Rods',
@@ -150,6 +151,13 @@ const GearCatalog = ({ initialShowSmartAdd, onSmartAddHandled, initialUrl, initi
     useEffect(() => {
         loadGear();
     }, []);
+
+    // After a sync: reload in place, keeping the open item if it still exists.
+    useDataRefresh(async () => {
+        const data = await window.fishingApi.getGear();
+        setGear(data);
+        setSelectedItem((current) => (current ? data.find((g) => g.id === current.id) ?? null : current));
+    });
 
     useEffect(() => {
         if (initialUrl || initialShowSmartAdd || initialShowManualForm) {

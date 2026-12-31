@@ -9,11 +9,13 @@ Bass Hub is a local-first app for bass anglers: gear inventory (owned + wishlist
 - `npm start` — run in dev (Electron Forge + Vite dev server with HMR for the renderer)
 - `npm run package` — package the app (`out/`)
 - `npm run make` — build distributables (macOS zip is the primary target; squirrel/deb/rpm makers are also configured)
+- `npm test` — sync tests (migration, copy, merge, restore, engine) on real SQLite files; `npm test -- --real <mac.db> <ipad.db>` also tries the first sync on copies of two real databases
+- `npm run package:signed` — package the Mac app signed with this Mac's Apple Development identity, which sync needs to reach the iCloud folder
 - `npm run typecheck` — `tsc` over the Node and web projects; run after touching `src/core/`, `src/shared/`, `src/ios/` or any `.tsx`
 - `npm run build:ios` — Vite build to `dist/ios` + `cap sync ios`; then `xcodebuild` or `npx cap open ios`
 - `npm run assets:ios` — regenerate the iOS icon and launch image from `src/assets/logo.png`
 
-There is no test suite and no linter (`npm run lint` is a no-op echo). Verify changes by running the app — and for the iPad, by building and launching it in the simulator.
+There is a small test suite for sync (`npm test`) and no linter (`npm run lint` is a no-op echo). Verify other changes by running the app — and for the iPad, by building and launching it in the simulator.
 
 ## Architecture
 
@@ -21,7 +23,7 @@ There is no test suite and no linter (`npm run lint` is a no-op echo). Verify ch
 
 **Build**: Electron Forge's Vite plugin (`forge.config.js`) builds three bundles — `src/main.js` (`vite.main.config.mjs`), `src/preload.ts` (`vite.preload.config.mjs`), and the renderer from `index.html` → `src/renderer.jsx` (`vite.renderer.config.mjs`). `better-sqlite3` is marked external in the main config and copied (along with its `bindings` / `file-uri-to-path` deps) into the build via `vite-plugin-static-copy`; `plugin-auto-unpack-natives` unpacks it from the asar. Adding another native module requires the same treatment. The iPad build is a separate Vite config (`vite.ios.config.mjs`) writing to `dist/ios`, which never reaches the Mac asar.
 
-**API surface** (`src/shared/api.ts`): `CoreApi` (everything shared), `DesktopApi` (file dialogs, `saveImage`, Maps key) and `SnapshotApi` (iPad snapshot exchange). Each shell installs an implementation on `window.fishingApi`: `src/preload.ts` over IPC for Electron, `src/ios/main.tsx` in-process for the iPad. Components call `window.fishingApi.*` directly; there is no state library — each top-level view loads its own data.
+**API surface** (`src/shared/api.ts`): `CoreApi` (everything shared), `DesktopApi` (file dialogs, `saveImage`, Maps key) and `SnapshotApi` (iPad backup export and restore) and `SyncApi` (the iCloud Sync card). Each shell installs an implementation on `window.fishingApi`: `src/preload.ts` over IPC for Electron, `src/ios/main.tsx` in-process for the iPad. Components call `window.fishingApi.*` directly; there is no state library — each top-level view loads its own data.
 
 **IPC flow on desktop** (three files must stay in sync when adding a feature):
 1. `src/core/` — SQLite access behind the async `SqlDatabase` seam, or the relevant helper.
@@ -47,7 +49,9 @@ On iPad there is no IPC: add the method to `backend` (shared) or to `src/ios/pla
 
 **Maps**: The Google Maps key is resolved in `get-maps-api-key` — `settings` table (`google_maps_api_key`, set from the Settings view) takes precedence over `GOOGLE_MAPS_API_KEY` in `.env` (loaded by `dotenv` in main). `App.jsx` waits for the key before rendering and only wraps the app in `<APIProvider>` if a key exists. The iPad build bakes the `.env` key in at build time (`__MAPS_KEY__`) and reads the settings copy first. Trip display and the trip form both use Google Maps **Embed API** iframes (`trips.map_query`, falling back to lat/lng); there are no interactive map components. Components must handle the no-key case.
 
-**iPad specifics**: the entry point is `src/ios/main.tsx` (opens the DB, installs the API, renders `App`). iOS-only CSS is scoped by `<html data-platform="ios">`, iOS-only JS by `IS_IOS` from `src/shared/platform.ts`. The sidebar starts as an icon rail and expands as an overlay. Swift plugins live in `ios/App/App/` and must be registered in `AppBridgeViewController.swift` and added to `project.pbxproj` by ID (Capacitor only auto-registers npm plugins). Data moves by snapshot exchange only — see `docs/ipad-port.md`.
+**iPad specifics**: the entry point is `src/ios/main.tsx` (opens the DB, installs the API, renders `App`). iOS-only CSS is scoped by `<html data-platform="ios">`, iOS-only JS by `IS_IOS` from `src/shared/platform.ts`. The sidebar starts as an icon rail and expands as an overlay. Swift plugins live in `ios/App/App/` and must be registered in `AppBridgeViewController.swift` and added to `project.pbxproj` by ID (Capacitor only auto-registers npm plugins). Data moves between the devices by iCloud sync — see **iCloud sync** below and `docs/ipad-port.md`. Snapshots are backups.
+
+**iCloud sync** (`src/core/sync/`, plan in `docs/ipad-port.md`): off until turned on in Settings, once on each device. Each device writes `device-<device-id>.db` to the top of the app's iCloud folder (no subfolder: iCloud renames one when two devices create it at once) and merges the other's. Schema version 2 gives gear, trips and quick links a `uid`, `updated_at` and `deleted_at`; settings get `updated_at`. **Deleting sets `deleted_at`, so every query on those tables needs `deleted_at IS NULL`.** The outgoing copy is built from an allowlist (`tables.ts`; the Maps key never enters it); a merge is one `exec` string; triggers count changes, and a merge sets `sync_state.merging` so it never causes a publish. A new synced column goes in `gearColumns` (or the table's list in `tables.ts`); a new setting that should sync goes in `SHARED_SETTINGS`. The device id and the on/off switch live outside the database (`syncHost.ts`). With sync on, restoring a backup replaces the data on the other device too. Lists reload after a merge through `useDataRefresh` (`src/shared/refresh.ts`), never while a form is open. Mac needs `npm run package:signed` and one Keychain "Always Allow"; `BASSHUB_SYNC_FOLDER` points a build at a plain folder for testing. `npm test` runs the sync tests against real SQLite files.
 
 **Tides**: `TideWidget.jsx` calls the NOAA CO-OPS API directly from the renderer for a hardcoded station (8635299). It is a subordinate station: NOAA only serves high/low predictions for it, so the tide curve is interpolated between extremes (half cosine), not fetched.
 

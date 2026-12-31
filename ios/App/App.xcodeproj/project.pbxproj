@@ -21,6 +21,7 @@
 		BA5500072FE993A70072D4E8 /* SnapshotPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA5500062FE993A70072D4E8 /* SnapshotPlugin.swift */; };
 		BA55001B2FE993A70072D4E8 /* YouTubePlayerPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA55001A2FE993A70072D4E8 /* YouTubePlayerPlugin.swift */; };
 		BA55001D2FE993A70072D4E8 /* KeychainPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA55001C2FE993A70072D4E8 /* KeychainPlugin.swift */; };
+		BA5500212FE993A70072D4E8 /* ICloudPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA5500202FE993A70072D4E8 /* ICloudPlugin.swift */; };
 		BA5500092FE993A70072D4E8 /* DbPaths.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA5500082FE993A70072D4E8 /* DbPaths.swift */; };
 /* End PBXBuildFile section */
 
@@ -40,6 +41,8 @@
 		BA5500062FE993A70072D4E8 /* SnapshotPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SnapshotPlugin.swift; sourceTree = "<group>"; };
 		BA55001A2FE993A70072D4E8 /* YouTubePlayerPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YouTubePlayerPlugin.swift; sourceTree = "<group>"; };
 		BA55001C2FE993A70072D4E8 /* KeychainPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainPlugin.swift; sourceTree = "<group>"; };
+		BA5500202FE993A70072D4E8 /* ICloudPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ICloudPlugin.swift; sourceTree = "<group>"; };
+		BA55001E2FE993A70072D4E8 /* App.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = App.entitlements; sourceTree = "<group>"; };
 		BA5500082FE993A70072D4E8 /* DbPaths.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DbPaths.swift; sourceTree = "<group>"; };
 		958DCC722DB07C7200EA8C5F /* debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = debug.xcconfig; path = ../debug.xcconfig; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
@@ -82,6 +85,8 @@
 				BA5500062FE993A70072D4E8 /* SnapshotPlugin.swift */,
 				BA55001A2FE993A70072D4E8 /* YouTubePlayerPlugin.swift */,
 				BA55001C2FE993A70072D4E8 /* KeychainPlugin.swift */,
+				BA5500202FE993A70072D4E8 /* ICloudPlugin.swift */,
+				BA55001E2FE993A70072D4E8 /* App.entitlements */,
 				BA5500082FE993A70072D4E8 /* DbPaths.swift */,
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
 				504EC3071FED79650016851F /* AppDelegate.swift */,
@@ -183,6 +188,7 @@
 				BA5500072FE993A70072D4E8 /* SnapshotPlugin.swift in Sources */,
 				BA55001B2FE993A70072D4E8 /* YouTubePlayerPlugin.swift in Sources */,
 				BA55001D2FE993A70072D4E8 /* KeychainPlugin.swift in Sources */,
+				BA5500212FE993A70072D4E8 /* ICloudPlugin.swift in Sources */,
 				BA5500092FE993A70072D4E8 /* DbPaths.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -323,6 +329,7 @@
 			baseConfigurationReference = 958DCC722DB07C7200EA8C5F /* debug.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = X4NX2HG9CD;
@@ -346,6 +353,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = X4NX2HG9CD;

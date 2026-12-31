@@ -9,7 +9,9 @@ import App from '../App.jsx';
 import { backend, initBackend } from '../core/backend';
 import { setLocalImageResolver } from '../components/GearImage.jsx';
 import { openIosDb } from './platform/iosDb';
-import { snapshots } from './platform/snapshots';
+import { createSnapshots } from './platform/snapshots';
+import { iosSyncHost } from './platform/syncHost';
+import { createSync, type Sync } from '../core/sync/engine';
 import { YouTubePlayer } from './platform/plugins';
 import { keychainAiKeys } from './platform/aiKeys';
 import { createAi } from '../core/ai';
@@ -45,11 +47,17 @@ function webFetch(): Fetch {
   return original ? (input, init) => original.call(window, input, init) : fetch;
 }
 
-function installApi(path: string): void {
+function installApi(path: string, sync: Sync): void {
   const ai = createAi(keychainAiKeys, webFetch());
   const api: Api = {
     ...backend,
-    ...snapshots,
+    ...createSnapshots(sync),
+
+    getSyncStatus: () => sync.status(),
+    setSyncEnabled: (enabled) => sync.setEnabled(enabled),
+    syncNow: () => sync.syncNow(),
+    onSyncStatus: (listener) => sync.onStatus(listener),
+    onDataChanged: (listener) => sync.onDataChanged(listener),
 
     // Keys live in this iPad's Keychain; models are in settings, so a snapshot
     // from the Mac brings its choices.
@@ -87,8 +95,8 @@ function installApi(path: string): void {
     // Desktop-only until the photo-library override (P2).
     saveImage: async () => null,
     getFilePath: () => '',
-    exportDatabase: async () => ({ success: false, error: 'Use Export snapshot on iPad' }),
-    importDatabase: async () => ({ success: false, error: 'Use Import snapshot on iPad' }),
+    exportDatabase: async () => ({ success: false, error: 'Use Export backup on iPad' }),
+    importDatabase: async () => ({ success: false, error: 'Use Restore backup on iPad' }),
   };
 
   // image_path is a desktop-local file, which this app cannot load. Returning
@@ -103,8 +111,14 @@ function installApi(path: string): void {
 
 async function start() {
   const { db, path } = await openIosDb(DB_NAME);
-  await initBackend({ db, appVersion: __APP_VERSION__, dbPath: path });
-  installApi(path);
+  await initBackend({ db, device: 'ipad', appVersion: __APP_VERSION__, dbPath: path });
+  const sync = createSync(iosSyncHost());
+  installApi(path, sync);
+  void sync.start();
+  // Coming to the front looks for the Mac's changes; going away uploads ours.
+  void CapacitorApp.addListener('appStateChange', ({ isActive }) => {
+    void (isActive ? sync.onForeground() : sync.flush());
+  });
 
   ReactDOM.createRoot(document.getElementById('root')!).render(
     <React.StrictMode>

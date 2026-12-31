@@ -25,6 +25,11 @@ export function isEditing(): boolean {
   return open > 0;
 }
 
+/** Calls back whenever a form opens or closes. Returns the unsubscribe function. */
+export function onEditingChange(listener: () => void): () => void {
+  return subscribe(listener);
+}
+
 function subscribe(listener: () => void) {
   listeners.add(listener);
   return () => {

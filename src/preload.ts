@@ -4,6 +4,7 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
 import type { Api } from './shared/api';
 import type { AskProgress } from './shared/ask';
+import type { SyncStatus } from './shared/sync';
 
 const api: Api = {
   getGear: () => ipcRenderer.invoke('get-gear'),
@@ -37,6 +38,23 @@ const api: Api = {
     void ipcRenderer.invoke('product-link-ready');
     return () => {
       ipcRenderer.removeListener('product-link', handler);
+    };
+  },
+  getSyncStatus: () => ipcRenderer.invoke('sync-status'),
+  setSyncEnabled: (enabled) => ipcRenderer.invoke('sync-set-enabled', enabled),
+  syncNow: () => ipcRenderer.invoke('sync-now'),
+  onSyncStatus: (listener) => {
+    const handler = (_event: unknown, status: SyncStatus) => listener(status);
+    ipcRenderer.on('sync-status-changed', handler);
+    return () => {
+      ipcRenderer.removeListener('sync-status-changed', handler);
+    };
+  },
+  onDataChanged: (listener) => {
+    const handler = () => listener();
+    ipcRenderer.on('data-changed', handler);
+    return () => {
+      ipcRenderer.removeListener('data-changed', handler);
     };
   },
   getSetting: (key) => ipcRenderer.invoke('get-setting', key),

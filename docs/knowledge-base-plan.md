@@ -30,6 +30,12 @@ This replaces the rule in [ipad-port.md](ipad-port.md) that the iPad is authorit
 links and the knowledge base all live in `fishing_hub_v6.db`. The normal direction is Mac → iPad,
 using the snapshot export and import that exist today.
 
+> **Update (issue 22):** with iCloud sync on, the Knowledge Base travels Mac to iPad by itself. The Mac's
+> copy carries the Knowledge Base tables and the iPad replaces its own as a set, with the same ids, whenever
+> the Mac's revision changes (`sync_state.kb_rev`); the iPad's copy never changes the Mac's. The import
+> queue and inbox stay on the Mac. See [ipad-port.md](ipad-port.md#icloud-sync-issue-22). The text below
+> describes snapshots, which are now backups.
+
 Snapshots still replace the whole file and never merge, which has two effects:
 
 - **Mac → iPad:** anything entered on the iPad since its last import is lost. The app isn't used at

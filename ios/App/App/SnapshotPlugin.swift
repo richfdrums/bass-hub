@@ -21,8 +21,9 @@ public class SnapshotPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "replace", returnType: CAPPluginReturnPromise)
     ]
 
-    /// Must match `PRAGMA user_version` in src/core/db.ts.
-    private let supportedUserVersion: Int32 = 1
+    /// The newest `PRAGMA user_version` this build reads (src/core/db.ts). A
+    /// version 1 snapshot is accepted: it is migrated when the database reopens.
+    private let supportedUserVersion: Int32 = 2
 
     private enum InspectResult {
         case success(JSObject)
@@ -143,7 +144,7 @@ public class SnapshotPlugin: CAPPlugin, CAPBridgedPlugin {
             return .failure("That file is not a Bass Hub database.")
         }
         let version = sqlite3_column_int(versionStmt, 0)
-        guard version == supportedUserVersion else {
+        guard version >= 1 && version <= supportedUserVersion else {
             return .failure("That snapshot was made by an incompatible version of Bass Hub (schema v\(version), this build expects v\(supportedUserVersion)).")
         }
 
@@ -151,7 +152,10 @@ public class SnapshotPlugin: CAPPlugin, CAPBridgedPlugin {
         for (table, key) in [("gear", "gear"), ("trips", "trips"), ("quick_links", "links")] {
             var stmt: OpaquePointer?
             defer { if stmt != nil { sqlite3_finalize(stmt) } }
-            guard sqlite3_prepare_v2(handle, "SELECT COUNT(*) FROM \(table)", -1, &stmt, nil) == SQLITE_OK,
+            // Version 2 keeps deleted items as markers; they don't count.
+            let marked = version >= 2 && table != "kb_topics"
+            let count = "SELECT COUNT(*) FROM \(table)" + (marked ? " WHERE deleted_at IS NULL" : "")
+            guard sqlite3_prepare_v2(handle, count, -1, &stmt, nil) == SQLITE_OK,
                   sqlite3_step(stmt) == SQLITE_ROW else {
                 return .failure("That file is not a Bass Hub database.")
             }

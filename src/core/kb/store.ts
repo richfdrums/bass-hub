@@ -617,7 +617,7 @@ export async function sourcesById(ids: number[]): Promise<KbSource[]> {
 /** Brands in the gear catalog, to help fix names the captions garble. */
 export const gearBrands = () =>
   db()
-    .all<{ brand: string }>("SELECT DISTINCT brand FROM gear WHERE brand IS NOT NULL AND TRIM(brand) <> '' ORDER BY brand")
+    .all<{ brand: string }>("SELECT DISTINCT brand FROM gear WHERE deleted_at IS NULL AND brand IS NOT NULL AND TRIM(brand) <> '' ORDER BY brand")
     .then((rows) => rows.map((r) => r.brand.trim()));
 
 // ------------------------------------------------------------------ Inbox

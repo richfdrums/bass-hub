@@ -9,6 +9,7 @@ class AppBridgeViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(SnapshotPlugin())
         bridge?.registerPluginInstance(YouTubePlayerPlugin())
         bridge?.registerPluginInstance(KeychainPlugin())
+        bridge?.registerPluginInstance(ICloudPlugin())
 
         // iOS 26 dims the top of a scroll view under the status bar. The page
         // scrolls inside the web content, not this scroll view, so the effect

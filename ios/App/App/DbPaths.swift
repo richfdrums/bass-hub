@@ -53,7 +53,7 @@ enum DbPaths {
             includingPropertiesForKeys: [.contentModificationDateKey]
         )) ?? []
         let snapshots = existing
-            .filter { $0.pathExtension == "db" }
+            .filter { $0.pathExtension == "db" && $0.lastPathComponent.hasPrefix("basshub-") }
             .sorted { a, b in
                 let da = (try? a.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? .distantPast
                 let db = (try? b.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? .distantPast

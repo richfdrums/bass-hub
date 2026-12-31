@@ -233,22 +233,36 @@ Plug in and press ⌘R again to renew it; your data is kept.
 `npm run assets:ios` regenerates the app icon and launch image from
 `src/assets/logo.png`.
 
-### Moving data between Mac and iPad
+### Syncing the Mac and iPad with iCloud
 
-There's no sync: each device has its own database, and you move it as a single
-file.
+Gear, trips, quick links, Ask AI chats and the Knowledge Base stay the same on
+both devices through iCloud Drive. It's off until you turn it on, once on each
+device: **Settings → iCloud Sync → Turn on iCloud Sync**. Turning it on saves a
+backup first. The card shows when it last checked, when the other device last
+saved, and any problem, and has **Sync now**.
 
-1. **Mac → iPad:** on the Mac, **Settings → Export .db File** and save it
-   somewhere the iPad can reach (iCloud Drive, AirDrop). On the iPad,
-   **Settings → Snapshots → Choose Snapshot** and confirm.
-2. **iPad → Mac:** **Share Snapshot** on the iPad, then **Restore from File** on
-   the Mac.
+- Each device keeps its own database and works offline. Changes are uploaded a
+  few seconds after you stop, and picked up when the app starts, comes to the
+  front, or iCloud reports a change.
+- If the same item changed on both devices, the newest change wins. Deleted
+  items stay deleted. Items added on both while offline are both kept.
+- The Knowledge Base goes from the Mac to the iPad (imports are Mac-only).
+- Not synced: the Google Maps key, AI keys (each device's Keychain), the theme,
+  the import queue, and gear photos you added from a file (the other device uses
+  the product's image link).
+- **The Mac app must be signed** for macOS to let it into the iCloud folder:
+  build it with `npm run package:signed` (an Apple Development certificate in
+  your login keychain). The first launch asks to use a Keychain item: choose
+  **Always Allow**.
 
-Importing **replaces** everything on the receiving device, including the
-Knowledge Base; it doesn't merge. Ask AI chats are the exception: they're merged,
-so both devices' chats are kept. Treat the Mac as the main copy, since that's
-where the Knowledge Base is built.
-Both apps keep their last five automatic backups next to the database.
+**Backups.** **Export** and **Restore** (Settings → Backups) are backups, not how
+data moves. With sync on, restoring a backup makes it the current version on
+**both** devices, and each keeps a copy of what it had; the confirm message says
+so. A restore on the iPad doesn't change the Mac's Knowledge Base. Chats are
+merged, never replaced. Both apps also keep their last five automatic backups
+next to the database, plus the ones saved when you turn sync on or restore.
+
+`npm test` checks the sync code against real database files.
 
 The design notes and decisions behind the iPad port are in
 [`docs/ipad-port.md`](docs/ipad-port.md).

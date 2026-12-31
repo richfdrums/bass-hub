@@ -10,6 +10,8 @@ import { keychainAiKeys } from './main/platform/aiKeys';
 import { createImporter } from './main/kb/importer';
 import { openElectronDb, summarizeDatabase, validateSnapshot } from './main/platform/electronDb';
 import { platform } from './core/platform';
+import { createSync } from './core/sync/engine';
+import { macSyncHost } from './main/platform/syncHost';
 import { parseDeepLink } from './shared/deeplink';
 import dotenv from 'dotenv';
 // Load environment variables
@@ -103,10 +105,24 @@ const openDatabase = async () => {
   const dbPath = path.join(app.getPath('userData'), 'fishing_hub_v6.db');
   await initBackend({
     db: openElectronDb(dbPath),
+    device: 'mac',
     appVersion: app.getVersion(),
     dbPath,
   });
 };
+
+// iCloud sync. Off until it is turned on in Settings, once on each device.
+const sync = createSync(macSyncHost(app.getPath('userData')));
+const tellWindows = (channel, ...args) => {
+  for (const window of BrowserWindow.getAllWindows()) {
+    if (!window.isDestroyed()) window.webContents.send(channel, ...args);
+  }
+};
+sync.onStatus((status) => tellWindows('sync-status-changed', status));
+sync.onDataChanged(() => tellWindows('data-changed'));
+ipcMain.handle('sync-status', () => sync.status());
+ipcMain.handle('sync-set-enabled', (_event, enabled) => sync.setEnabled(Boolean(enabled)));
+ipcMain.handle('sync-now', () => sync.syncNow());
 
 // IPC Handlers
 ipcMain.handle('get-gear', () => backend.getGear());
@@ -292,30 +308,41 @@ ipcMain.handle('import-database', async (event) => {
     }
 
     try {
+      const syncing = sync.isEnabled();
       const { response } = await dialog.showMessageBox({
         type: 'warning',
         buttons: ['Cancel', 'Restore'],
         defaultId: 0,
         title: 'Confirm Restore',
-        message: 'Replace everything on this Mac with this backup?',
-        detail: `${compareForRestore(validation.summary, summarizeDatabase(dbPath))}\n\nNothing else is merged: anything else that is only on this Mac will be lost. Ask AI chats are merged, so this Mac keeps its own and gains the backup's.`
+        message: syncing
+          ? 'Replace everything on this Mac and on your iPad with this backup?'
+          : 'Replace everything on this Mac with this backup?',
+        detail:
+          `${compareForRestore(validation.summary, summarizeDatabase(dbPath))}\n\n` +
+          (syncing
+            ? 'iCloud sync is on, so this backup becomes the current version on both devices: anything that is not in it is removed from the iPad too. Each device keeps a backup of what it had. The Knowledge Base on the iPad follows this Mac. Ask AI chats are merged, so each device keeps its own and gains the backup\'s.'
+            : 'Nothing else is merged: anything else that is only on this Mac will be lost. Ask AI chats are merged, so this Mac keeps its own and gains the backup\'s.')
       });
 
       if (response === 1) {
         // Close first: copying over a file with an open handle is undefined
         // behaviour. Then reopen in place, because after app.relaunch() macOS
         // kills the new copy's window process along with the old app.
-        await kbQueue.suspend();
-        // Ask AI chats are merged, not replaced: each device keeps its own.
-        const chats = await dumpChats();
-        await platform().db.close?.();
-        try {
-          fs.copyFileSync(backupPath, dbPath);
-        } finally {
-          await openDatabase();
-          await mergeChats(chats);
-          await kbQueue.start();
-        }
+        // With sync on, sync.restore wraps this: it catches up first, keeps a
+        // backup, and stamps the restored items so they win on the other device.
+        await sync.restore(async () => {
+          await kbQueue.suspend();
+          // Ask AI chats are merged, not replaced: each device keeps its own.
+          const chats = await dumpChats();
+          await platform().db.close?.();
+          try {
+            fs.copyFileSync(backupPath, dbPath);
+          } finally {
+            await openDatabase();
+            await mergeChats(chats);
+            await kbQueue.start();
+          }
+        });
         for (const window of BrowserWindow.getAllWindows()) window.webContents.reload();
         return { success: true };
       }
@@ -338,11 +365,26 @@ app.whenReady().then(async () => {
   allowYouTubeEmbeds();
   createWindow();
   startupDone = true;
+  void sync.start();
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
       createWindow();
     }
+  });
+});
+
+app.on('browser-window-focus', () => void sync.onForeground());
+
+// Upload what is waiting before quitting, once.
+let flushed = false;
+app.on('before-quit', (event) => {
+  if (flushed || !sync.isEnabled()) return;
+  event.preventDefault();
+  flushed = true;
+  Promise.race([sync.flush(), new Promise((resolve) => setTimeout(resolve, 8000))]).finally(() => {
+    sync.stop();
+    app.quit();
   });
 });
 

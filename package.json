@@ -7,10 +7,12 @@
   "scripts": {
     "start": "electron-forge start",
     "package": "electron-forge package",
+    "package:signed": "sh scripts/package-signed.sh",
     "make": "electron-forge make",
     "publish": "electron-forge publish",
     "build:ios": "vite build -c vite.ios.config.mjs && cap sync ios",
     "typecheck": "tsc -p tsconfig.node.json && tsc -p tsconfig.web.json",
+    "test": "node --disable-warning=ExperimentalWarning scripts/test.mjs",
     "lint": "echo \"No linting configured\"",
     "build:launcher": "launcher/build.sh",
     "assets:ios": "swiftc -O scripts/ios-assets.swift -o /tmp/ios-assets && /tmp/ios-assets"
