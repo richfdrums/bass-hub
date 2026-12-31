@@ -508,7 +508,7 @@ await test('engine: off by default, then on, changes flow, no echo, restore ever
   await as(ipad, () => ei.start());
   await as(mac, () => gear.add({ category: 'Rods', model: 'before sync' }));
   await as(mac, () => em.flush());
-  assert.ok(!fs.existsSync(path.join(root, 'devices')), 'nothing is written while sync is off');
+  assert.ok(!fs.readdirSync(root).length, 'nothing is written while sync is off');
   assert.equal((await as(mac, () => em.status())).state, 'off');
 
   await as(mac, () => em.setEnabled(true));
@@ -520,7 +520,7 @@ await test('engine: off by default, then on, changes flow, no echo, restore ever
   // A change on the iPad arrives on the Mac, and the Mac does not answer it.
   await as(ipad, () => trips.add({ location: 'Engine lake' }));
   await as(ipad, () => ei.flush());
-  const macCopy = path.join(root, 'devices', fs.readdirSync(path.join(root, 'devices')).find((n) => n.startsWith(hm.local.get('deviceId')!))!);
+  const macCopy = path.join(root, `device-${hm.local.get('deviceId')}.db`);
   const macStamp = fs.statSync(macCopy).mtimeMs;
   let notified = 0;
   em.onDataChanged(() => (notified += 1));
@@ -532,6 +532,13 @@ await test('engine: off by default, then on, changes flow, no echo, restore ever
   assert.equal(fs.statSync(macCopy).mtimeMs, macStamp, 'the Mac wrote nothing new');
   await as(mac, () => em.syncNow());
   assert.equal(notified, 1, 'merging the same copy again tells no one');
+
+  // Copies sit at the top: iCloud renames a folder that two devices both create.
+  assert.ok(fs.readdirSync(root).every((n) => /^device-.+\.db$/.test(n)), 'no subfolders');
+  // A copy that went missing is written again, even with nothing new to say.
+  fs.rmSync(macCopy);
+  await as(mac, () => em.syncNow());
+  assert.ok(fs.existsSync(macCopy), 'a missing copy is written again');
 
   // Restore on the Mac: the other device follows.
   const backup = file('engine-backup.db');

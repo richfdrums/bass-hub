@@ -1,7 +1,7 @@
 // The sync loop, the same on both devices. It knows nothing about iCloud or
 // Electron: the shell gives it a SyncHost.
 //
-// Each device writes only `devices/<its id>.db` and merges the others'. It
+// Each device writes only `device-<its id>.db` and merges the others'. It
 // publishes when it has changes (a few seconds after they stop, and when the
 // app goes to the background or quits), and looks for incoming copies at
 // launch, on coming to the front, and when the folder changes. A merge never
@@ -43,7 +43,7 @@ const DEVICE_NAME = { mac: 'Mac', ipad: 'iPad' } as const;
 const QUIET_MS = 3000;
 const TICK_MS = 1500;
 const RETRY_MS = 30_000;
-const COPY_FILE = /^devices\/([^/]+)\.db$/;
+const COPY_FILE = /^device-([^/]+)\.db$/;
 
 /** `loop: false` leaves out the timer that publishes on its own; tests drive it by hand. */
 export function createSync(host: SyncHost, options: { loop?: boolean } = {}) {
@@ -259,7 +259,7 @@ export function createSync(host: SyncHost, options: { loop?: boolean } = {}) {
     if (!unwatch && Date.now() - lastAttempt > RETRY_MS) {
       lastAttempt = Date.now();
       await exclusive(async () => {
-        if (await connect()) await mergeAll(await host.folder.list('devices'));
+        if (await connect()) await mergeAll(await host.folder.list());
         await emit();
       }).catch(() => undefined);
     }
@@ -294,8 +294,11 @@ export function createSync(host: SyncHost, options: { loop?: boolean } = {}) {
 
   async function syncNowInner(force: boolean): Promise<void> {
     if (!(await connect())) return;
-    await mergeAll(await host.folder.list('devices'), force);
-    await publish();
+    const files = await host.folder.list();
+    await mergeAll(files, force);
+    // If this device's copy isn't there (never written, moved or deleted), write it again.
+    const own = copyPathFor(await deviceId());
+    await publish(!files.some((f) => f.path === own));
   }
 
   const api = {

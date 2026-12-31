@@ -27,7 +27,7 @@ existing macOS Electron app, following the pattern already proven in
 
 **How it works.** Each device keeps its own local database. Sync is off until it is turned on in
 Settings, once on each device. While on, a device writes a complete copy of what syncs to
-`devices/<device-id>.db` in the app's iCloud folder (`iCloud.com.richfredericks.basshub`), and merges the
+`device-<device-id>.db` at the top of the app's iCloud folder (`iCloud.com.richfredericks.basshub`), and merges the
 other device's copy into its own. Only a device writes its own file, so two devices never conflict over one.
 The live database is never in iCloud.
 

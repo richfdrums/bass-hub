@@ -22,8 +22,12 @@ export interface CopyInfo {
   device: 'mac' | 'ipad';
 }
 
-export const COPY_PATH_FOLDER = 'devices';
-export const copyPathFor = (deviceId: string) => `${COPY_PATH_FOLDER}/${deviceId}.db`;
+/**
+ * At the top of the iCloud folder, never in a subfolder: when two devices both
+ * create a folder of the same name, iCloud renames one ("devices 2"), and the
+ * copy in it is lost to the other device.
+ */
+export const copyPathFor = (deviceId: string) => `device-${deviceId}.db`;
 
 /** Only the Mac writes the Knowledge Base, so only its copy carries it. */
 export const copyIncludesKb = (device: 'mac' | 'ipad') => device === 'mac';

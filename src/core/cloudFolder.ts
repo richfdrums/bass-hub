@@ -4,7 +4,7 @@
 // src/main/platform/icloudFolder.ts and the iPad in
 // src/ios/platform/icloudFolder.ts (over ICloudPlugin.swift).
 //
-// Paths are relative to the folder, with "/" separators, e.g. "devices/ipad.db".
+// Paths are relative to the folder, with "/" separators, e.g. "device-<id>.db".
 // Files move by local path, not as bytes: a database copy is about 1.5 MB.
 
 export interface CloudFile {
