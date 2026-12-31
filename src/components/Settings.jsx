@@ -3,15 +3,18 @@ import AiSettings from './AiSettings';
 import YtdlpSettings from './knowledge/YtdlpSettings';
 import Modal from './Modal';
 import { IS_IOS } from '../shared/platform';
+import { useEditingGuard } from '../shared/editing';
 
 const Settings = () => {
     const [isExporting, setIsExporting] = useState(false);
     const [isImporting, setIsImporting] = useState(false);
     const [mapsKey, setMapsKey] = useState('');
+    const [mapsKeyEdited, setMapsKeyEdited] = useState(false);
     const [isSavingKey, setIsSavingKey] = useState(false);
     // iPad only: the snapshot chosen in the picker, awaiting confirmation.
     const [pendingSnapshot, setPendingSnapshot] = useState(null);
     const [lastImport, setLastImport] = useState('');
+    useEditingGuard(Boolean(pendingSnapshot) || mapsKeyEdited);
     // Gear image backfill: the catalog, live progress, and the last outcome.
     const [gear, setGear] = useState([]);
     const [isBackfilling, setIsBackfilling] = useState(false);
@@ -175,6 +178,7 @@ const Settings = () => {
         setIsSavingKey(true);
         try {
             await window.fishingApi.updateSetting('google_maps_api_key', mapsKey);
+            setMapsKeyEdited(false);
             alert('Google Maps API Key saved! Changes will take effect after restarting the app.');
         } catch (err) {
             alert(`Failed to save key: ${err.message}`);
@@ -211,7 +215,7 @@ const Settings = () => {
                                 <input
                                     type="password"
                                     value={mapsKey}
-                                    onChange={(e) => setMapsKey(e.target.value)}
+                                    onChange={(e) => { setMapsKey(e.target.value); setMapsKeyEdited(true); }}
                                     placeholder="Enter your API key..."
                                     className="settings-input"
                                 />

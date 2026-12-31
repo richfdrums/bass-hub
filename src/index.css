@@ -3918,3 +3918,47 @@ form.ai-controls .settings-input {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* Product link waiting (bass-hub:// link that arrived while a form was open) */
+
+.link-notice {
+  position: fixed;
+  left: 50%;
+  bottom: max(20px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 1100;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: max-content;
+  max-width: min(560px, calc(100vw - 32px));
+  padding: 12px 14px 12px 18px;
+  background: var(--panel-bg);
+  border: 1px solid var(--accent);
+  border-radius: 16px;
+  box-shadow: 0 10px 40px var(--shadow);
+  color: var(--text-main);
+  -webkit-app-region: no-drag;
+}
+
+.link-notice-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: 0.8125rem;
+}
+
+.link-notice-text strong {
+  font-size: 0.875rem;
+}
+
+.link-notice-text span {
+  color: var(--text-dim);
+}
+
+.link-notice-actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 8px;
+}
