@@ -7,6 +7,13 @@ const SunIcon = (
     </svg>
 );
 
+const AutoIcon = (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" />
+    </svg>
+);
+
 const MoonIcon = (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
         <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
@@ -14,14 +21,14 @@ const MoonIcon = (
 );
 
 /**
- * Icon-only Light/Dark switch in the top-right corner of the scroll area; it
- * scrolls away with the page. App owns the theme and saves it to settings.
+ * Icon-only Light/Auto/Dark switch in the top-right corner of the scroll area;
+ * it scrolls away with the page. App owns the mode and saves it to settings.
  */
-const ThemeToggle = ({ theme, onChange }) => (
+const ThemeToggle = ({ mode, onChange }) => (
     <div className="theme-toggle" role="group" aria-label="Appearance">
         <button
-            className={theme === 'light' ? 'active' : ''}
-            aria-pressed={theme === 'light'}
+            className={mode === 'light' ? 'active' : ''}
+            aria-pressed={mode === 'light'}
             aria-label="Light mode"
             title="Light mode"
             onClick={() => onChange('light')}
@@ -29,8 +36,17 @@ const ThemeToggle = ({ theme, onChange }) => (
             {SunIcon}
         </button>
         <button
-            className={theme !== 'light' ? 'active' : ''}
-            aria-pressed={theme !== 'light'}
+            className={mode === 'auto' ? 'active' : ''}
+            aria-pressed={mode === 'auto'}
+            aria-label="Match system"
+            title="Match system"
+            onClick={() => onChange('auto')}
+        >
+            {AutoIcon}
+        </button>
+        <button
+            className={mode === 'dark' ? 'active' : ''}
+            aria-pressed={mode === 'dark'}
             aria-label="Dark mode"
             title="Dark mode"
             onClick={() => onChange('dark')}

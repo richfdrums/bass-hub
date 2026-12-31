@@ -323,7 +323,7 @@ from Phase 4.
       transparent corners, which iOS rejects); `scripts/ios-assets.swift` draws the icon and
       the launch image, run with `npm run assets:ios`
 - [x] `TARGETED_DEVICE_FAMILY = 2` (iPad only), min iOS 16, all four orientations,
-      `UIUserInterfaceStyle = Dark`, stale `armv7` capability removed
+      `UIUserInterfaceStyle = Automatic` (follows the system), stale `armv7` capability removed
 - [x] `LaunchScreen.storyboard` keeps the logo centred (`scaleAspectFit`) on the app's
       background colour instead of stretching the default splash
 - [ ] Team signing (`DEVELOPMENT_TEAM`) is **not** checked in — it is tied to
