@@ -102,3 +102,6 @@ ios/App/App/config.xml
 
 # Local build/install helper scripts
 /mac-app-build
+
+# Built launcher app
+launcher/build/
