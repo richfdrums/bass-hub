@@ -94,11 +94,11 @@ function v1File(fill: (db: DatabaseSync) => void): string {
 let t = Date.UTC(2026, 11, 1);
 setClock(() => new Date((t += 1000)));
 
-async function ship(from: Dev, to: Dev): Promise<MergeResult> {
+async function ship(from: Dev, to: Dev, kb = true): Promise<MergeResult> {
   const copy = file(`copy-from-${from.name}.db`);
   await as(from, () => buildCopy(from.db, copy, { deviceId: from.name, name: from.name, device: from.device }));
   return as(to, () =>
-    mergeCopy(to.db, copy, { takeKb: (m) => to.device === 'ipad' && m.platform === 'mac' })
+    mergeCopy(to.db, copy, { takeKb: (m) => kb && to.device === 'ipad' && m.platform === 'mac' })
   );
 }
 const both = async (a: Dev, b: Dev) => {
@@ -583,7 +583,7 @@ if (at > 0) {
   await both(mac, ipad);
   await same(mac, ipad, 'real first sync');
   console.log(`  after sync Mac: ${await counts(mac)}   iPad: ${await counts(ipad)}`);
-  const second = await ship(mac, ipad);
+  const second = await ship(mac, ipad, false); // the engine skips the Knowledge Base when its revision is unchanged
   console.log(`  merging again changes ${second.status === 'merged' ? second.changed : 'n/a'} rows`);
   const v = await view(mac);
   const key = (parts: unknown[]) => parts.map((p) => String(p ?? '').toLowerCase().replace(/\s+/g, ' ').trim()).join(' | ');
