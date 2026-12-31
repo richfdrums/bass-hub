@@ -3,6 +3,7 @@
 // AppBridgeViewController.swift.
 
 import { registerPlugin } from '@capacitor/core';
+import type { CloudFile, CloudStatus } from '../../core/cloudFolder';
 import type { SqlValue } from '../../core/platform';
 import type { PickSnapshotResult } from '../../shared/api';
 import type { KbPlayerFrame } from '../../shared/kb';
@@ -36,7 +37,25 @@ export interface KeychainPlugin {
   remove(opts: { account: string }): Promise<void>;
 }
 
+export interface ICloudPlugin {
+  status(): Promise<CloudStatus>;
+  list(opts: { dir: string }): Promise<{ files: CloudFile[] }>;
+  download(opts: { path: string }): Promise<void>;
+  /** Copies to a temp file in the app and returns its path. */
+  fetch(opts: { path: string }): Promise<{ path: string }>;
+  put(opts: { path: string; source: string }): Promise<void>;
+  remove(opts: { path: string }): Promise<void>;
+  startWatching(): Promise<void>;
+  stopWatching(): Promise<void>;
+  /** `changed`: the folder's whole file list, when iCloud reports a change. */
+  addListener(
+    event: 'changed',
+    listener: (event: { files: CloudFile[] }) => void,
+  ): Promise<import('@capacitor/core').PluginListenerHandle>;
+}
+
 export const Sqlite = registerPlugin<SqlitePlugin>('Sqlite');
 export const Snapshot = registerPlugin<SnapshotPlugin>('Snapshot');
 export const YouTubePlayer = registerPlugin<YouTubePlayerPlugin>('YouTubePlayer');
 export const Keychain = registerPlugin<KeychainPlugin>('Keychain');
+export const ICloud = registerPlugin<ICloudPlugin>('ICloud');
