@@ -1,3 +1,4 @@
+import { useDataRefresh } from '../../shared/refresh';
 import React, { useCallback, useEffect, useState } from 'react';
 import type { KbQueueState, KbTopicSummary } from '../../shared/kb';
 import ImportDialog from './ImportDialog';
@@ -42,6 +43,8 @@ const KnowledgeBase = ({ onOpenSettings }: Props) => {
     useEffect(() => {
         load();
     }, [load]);
+
+    useDataRefresh(load); // after a sync
 
     // The queue reports every step; reload both, since a finished item adds
     // a video to review or rewrites an article.

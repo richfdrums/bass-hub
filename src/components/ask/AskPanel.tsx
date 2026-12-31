@@ -5,6 +5,7 @@ import ArticleBody from '../knowledge/ArticleBody';
 import VideoPlayer, { type PlayRequest } from '../knowledge/VideoPlayer';
 import { day, usageLine } from '../knowledge/format';
 import { focusLabel } from './focus';
+import { useDataRefresh } from '../../shared/refresh';
 
 interface Props {
     /** The focus for a new chat, from the screen it was opened on. */
@@ -167,6 +168,7 @@ const History = ({ onOpen, onBack }: { onOpen: (id: string) => void; onBack: () 
     useEffect(() => {
         load();
     }, []);
+    useDataRefresh(load); // after a sync
 
     const remove = async (chat: AskChatSummary) => {
         if (!window.confirm(`Delete “${chat.title}”?`)) return;

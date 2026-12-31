@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import Modal from './Modal';
 import { useEditingGuard } from '../shared/editing';
+import { useDataRefresh } from '../shared/refresh';
 
 const QuickLinks = () => {
     const [links, setLinks] = useState([]);
@@ -19,6 +20,8 @@ const QuickLinks = () => {
     useEffect(() => {
         loadLinks();
     }, []);
+
+    useDataRefresh(loadLinks); // after a sync
 
     const handleAdd = async (e) => {
         e.preventDefault();

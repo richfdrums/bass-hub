@@ -20,6 +20,7 @@ import ThemeToggle from "./components/ThemeToggle.jsx";
 import LinkNotice from "./components/LinkNotice.jsx";
 import { findGearByUrl } from "./shared/deeplink";
 import { isEditing, useIsEditing } from "./shared/editing";
+import { announceDataChanged } from "./shared/refresh";
 import { IS_IOS } from "./shared/platform";
 import AskPanel from "./components/ask/AskPanel";
 import { focusFor, onDetailFocusChange } from "./components/ask/focus";
@@ -109,8 +110,11 @@ const App = () => {
     fetchKey();
   }, []);
 
-  // iPad only: a fresh install starts empty, so point at the snapshot exchange
-  // once instead of leaving a blank app unexplained.
+  // A sync merge changed the data: open screens reload their lists.
+  useEffect(() => window.fishingApi.onDataChanged(announceDataChanged), []);
+
+  // iPad only: a fresh install starts empty, so point at iCloud sync once
+  // instead of leaving a blank app unexplained.
   useEffect(() => {
     if (!IS_IOS) return;
     (async () => {
@@ -282,8 +286,8 @@ const App = () => {
       >
         <p className="snapshot-summary">
           Bass Hub on the iPad starts empty. If your tackle box lives on the Mac,
-          open Settings there and use <strong>Export .db File</strong>, save it to
-          iCloud Drive, then import it here under <strong>Snapshots</strong>.
+          turn on <strong>iCloud Sync</strong> in Settings on both devices, and your
+          gear, trips, links and Knowledge Base will fill in here by themselves.
         </p>
         <div className="modal-actions">
           <button className="btn-secondary" onClick={() => dismissFirstRun(false)}>

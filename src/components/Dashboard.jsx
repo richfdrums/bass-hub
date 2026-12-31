@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useDataRefresh } from '../shared/refresh';
 import TideWidget from './TideWidget';
 import WeatherWidget from './WeatherWidget';
 import ConditionsStrip from './ConditionsStrip';
@@ -13,6 +14,8 @@ const Dashboard = ({ setActiveTab, navigateToSmartAdd, navigateToTripDetail }) =
     const [nextTrip, setNextTrip] = useState(null);
     const [daysUntil, setDaysUntil] = useState(null);
     const [weatherLocation, setWeatherLocation] = useState(null);
+    const [refreshes, setRefreshes] = useState(0); // goes up when a sync brings changes
+    useDataRefresh(() => setRefreshes((n) => n + 1));
 
     useEffect(() => {
         const loadStats = async () => {
@@ -49,7 +52,7 @@ const Dashboard = ({ setActiveTab, navigateToSmartAdd, navigateToTripDetail }) =
             }
         };
         loadStats();
-    }, []);
+    }, [refreshes]);
 
     const handleTripsClick = () => {
         if (nextTrip) {

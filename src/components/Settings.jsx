@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import AiSettings from './AiSettings';
+import SyncSettings from './SyncSettings';
 import YtdlpSettings from './knowledge/YtdlpSettings';
 import Modal from './Modal';
 import { IS_IOS } from '../shared/platform';
@@ -14,6 +15,7 @@ const Settings = () => {
     // iPad only: the snapshot chosen in the picker, awaiting confirmation.
     const [pendingSnapshot, setPendingSnapshot] = useState(null);
     const [lastImport, setLastImport] = useState('');
+    const [syncOn, setSyncOn] = useState(false);
     useEditingGuard(Boolean(pendingSnapshot) || mapsKeyEdited);
     // Gear image backfill: the catalog, live progress, and the last outcome.
     const [gear, setGear] = useState([]);
@@ -36,6 +38,11 @@ const Settings = () => {
             setLastImport(value || '');
         };
         fetchLastImport();
+    }, []);
+
+    useEffect(() => {
+        window.fishingApi.getSyncStatus().then((s) => setSyncOn(s.enabled)).catch(() => {});
+        return window.fishingApi.onSyncStatus((s) => setSyncOn(s.enabled));
     }, []);
 
     useEffect(() => {
@@ -231,6 +238,8 @@ const Settings = () => {
                     </div>
                 </section>
 
+                <SyncSettings />
+
                 {/* Keys stay on each device, and the iPad has nowhere to keep them yet. */}
                 <AiSettings />
                 {!IS_IOS && <YtdlpSettings />}
@@ -245,11 +254,11 @@ const Settings = () => {
                             </svg>
                         </div>
                         <div className="section-info">
-                            <h2>{IS_IOS ? 'Snapshots' : 'Database Management'}</h2>
+                            <h2>Backups</h2>
                             <p>
-                                {IS_IOS
-                                    ? 'Move your whole database between this iPad and your Mac. Snapshots travel as ordinary files — nothing syncs automatically.'
-                                    : 'Export your data for safekeeping or restore from a previous backup.'}
+                                Export your data for safekeeping, or restore from a previous backup. Backups are not how
+                                data moves between your devices: iCloud Sync does that.
+                                {syncOn && ' While sync is on, restoring a backup replaces the data on your other device too.'}
                             </p>
                         </div>
                     </div>
@@ -257,21 +266,21 @@ const Settings = () => {
                     {IS_IOS ? (
                         <div className="settings-actions">
                             <div className="action-card">
-                                <h3>Export Snapshot</h3>
-                                <p>Share a copy of everything on this iPad — gear, trips, and links — to iCloud Drive, AirDrop, or Files.</p>
+                                <h3>Export Backup</h3>
+                                <p>Save a copy of everything on this iPad — gear, trips, links, chats and the Knowledge Base — to Files, AirDrop or another app.</p>
                                 <button
                                     className="btn-primary"
                                     onClick={handleExportSnapshot}
                                     disabled={isExporting}
                                 >
-                                    {isExporting ? 'Preparing...' : 'Share Snapshot'}
+                                    {isExporting ? 'Preparing...' : 'Export Backup'}
                                 </button>
                             </div>
 
                             <div className="action-card warning">
-                                <h3>Import Snapshot</h3>
+                                <h3>Restore Backup</h3>
                                 <p>
-                                    Replace everything on this iPad with a snapshot from your Mac.{' '}
+                                    Replace everything on this iPad with a backup.{' '}
                                     <strong>This overwrites the current data — it does not merge.</strong> Ask AI chats are the exception: they're merged.
                                 </p>
                                 <button
@@ -279,11 +288,11 @@ const Settings = () => {
                                     onClick={handlePickSnapshot}
                                     disabled={isImporting}
                                 >
-                                    {isImporting ? 'Working...' : 'Choose Snapshot'}
+                                    {isImporting ? 'Working...' : 'Choose Backup'}
                                 </button>
                                 {lastImport && (
                                     <p className="settings-hint">
-                                        Last imported {new Date(lastImport).toLocaleString()}
+                                        Last restored {new Date(lastImport).toLocaleString()}
                                     </p>
                                 )}
                             </div>
@@ -386,12 +395,12 @@ const Settings = () => {
             <Modal
                 isOpen={Boolean(pendingSnapshot)}
                 onClose={() => setPendingSnapshot(null)}
-                title="Replace everything on this iPad?"
+                title={syncOn ? "Replace everything on this iPad and your Mac?" : "Replace everything on this iPad?"}
             >
                 {pendingSnapshot && (
                     <>
                         <p className="snapshot-summary">
-                            This snapshot contains{' '}
+                            This backup contains{' '}
                             <strong>{pendingSnapshot.summary.gear} gear items</strong>,{' '}
                             <strong>{pendingSnapshot.summary.trips} trips</strong>,{' '}
                             <strong>{pendingSnapshot.summary.links} quick links</strong> and{' '}
@@ -400,12 +409,23 @@ const Settings = () => {
                                 {pendingSnapshot.summary.topics === 1 ? '' : 's'}
                             </strong>.
                         </p>
-                        <p className="snapshot-summary">
-                            Importing replaces all of that here. It does not merge, and anything
-                            entered on this iPad since your last export is lost. Ask AI chats are
-                            merged instead, so this iPad keeps its own. A copy of the current
-                            database is kept on the device just in case.
-                        </p>
+                        {syncOn ? (
+                            <p className="snapshot-summary">
+                                iCloud Sync is on, so this backup becomes the current version on{' '}
+                                <strong>both</strong> devices: anything that is not in it is removed from
+                                your Mac too. Each device keeps a copy of what it had. The Knowledge Base
+                                comes from your Mac, so the Mac's replaces the backup's again at the next
+                                sync, and restoring here does not change the Mac's. Ask AI chats are
+                                merged instead, so each device keeps its own.
+                            </p>
+                        ) : (
+                            <p className="snapshot-summary">
+                                Restoring replaces all of that here. It does not merge, and anything
+                                entered on this iPad since your last export is lost. Ask AI chats are
+                                merged instead, so this iPad keeps its own. A copy of the current
+                                database is kept on the device just in case.
+                            </p>
+                        )}
                         <div className="modal-actions">
                             <button className="btn-secondary" onClick={() => setPendingSnapshot(null)}>
                                 Cancel
