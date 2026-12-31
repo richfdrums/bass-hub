@@ -1,10 +1,17 @@
 const { FusesPlugin } = require('@electron-forge/plugin-fuses');
 const { FuseV1Options, FuseVersion } = require('@electron/fuses');
 
+// Signing is optional. Without BASSHUB_SIGN_IDENTITY the app stays ad hoc
+// signed, builds anywhere, and works, but macOS refuses it access to the iCloud
+// folder (~/Library/Mobile Documents). `npm run package:signed` sets the
+// variable from this Mac's code-signing identity; nothing personal is stored here.
+const signIdentity = process.env.BASSHUB_SIGN_IDENTITY;
+
 module.exports = {
   packagerConfig: {
     asar: true,
-    icon: './src/assets/icon'
+    icon: './src/assets/icon',
+    ...(signIdentity ? { osxSign: { identity: signIdentity } } : {}),
   },
   rebuildConfig: {},
   makers: [
