@@ -25,6 +25,9 @@ if (started) {
 // 'ready'. A link is held until the window's UI has said it can take one.
 let pendingLinks = [];
 let linkReady = false;
+// True once startup (database open, first window created) is finished. Until
+// then a link only waits: 'ready' can fire while the database is still opening.
+let startupDone = false;
 
 const firstWindow = () => BrowserWindow.getAllWindows()[0];
 
@@ -48,7 +51,7 @@ app.on('open-url', (event, rawUrl) => {
   const url = parseDeepLink(rawUrl);
   if (!url) return; // not an add link, or not a web address: ignored
   pendingLinks = [url]; // the latest link replaces any the UI has not taken yet
-  if (!app.isReady()) return; // whenReady opens the window; the UI asks for it
+  if (!startupDone) return; // startup opens the window; the UI asks for the link
   if (!firstWindow()) {
     createWindow(); // running with no window: the new UI announces itself
   } else {
@@ -77,9 +80,11 @@ const createWindow = () => {
     icon: path.join(__dirname, '../../src/assets/icon.icns'),
   });
 
-  // A new page has to announce itself before it is sent a link.
-  mainWindow.webContents.on('did-start-loading', () => {
-    linkReady = false;
+  // A new page (first load or reload) has to announce itself before it is sent
+  // a link. Only a main-frame navigation counts: a map or video iframe loading
+  // must not stop links, because the page does not announce itself again.
+  mainWindow.webContents.on('did-start-navigation', (details) => {
+    if (details.isMainFrame && !details.isSameDocument) linkReady = false;
   });
 
   // and load the index.html of the app.
@@ -332,6 +337,7 @@ app.whenReady().then(async () => {
 
   allowYouTubeEmbeds();
   createWindow();
+  startupDone = true;
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
