@@ -36,6 +36,8 @@ export interface SqlDatabase {
 
 export interface Platform {
   db: SqlDatabase;
+  /** Which device this is. Sync uses it: the Mac's version wins a tie on first sync. */
+  device: 'mac' | 'ipad';
   appVersion: string;
   /** Shown in status/debug info; also what backup/export copies. */
   dbPath: string;

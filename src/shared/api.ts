@@ -4,6 +4,7 @@
 
 import type { AiApi } from './ai';
 import type { AskApi } from './ask';
+import type { SyncApi } from './sync';
 import type { KbNativePlayerApi, KnowledgeApi, KnowledgeImportApi } from './kb';
 
 export interface RunResult {
@@ -13,6 +14,8 @@ export interface RunResult {
 
 export interface GearItem {
   id?: number;
+  /** Permanent identity across devices (sync). */
+  uid?: string;
   category: string;
   brand?: string | null;
   model?: string | null;
@@ -45,6 +48,8 @@ export interface GearItem {
 
 export interface Trip {
   id?: number;
+  /** Permanent identity across devices (sync). */
+  uid?: string;
   location: string;
   lat?: number | null;
   lng?: number | null;
@@ -59,6 +64,8 @@ export interface Trip {
 
 export interface QuickLink {
   id?: number;
+  /** Permanent identity across devices (sync). */
+  uid?: string;
   title: string;
   url: string;
   category?: string | null;
@@ -166,6 +173,7 @@ export interface LinkApi {
 
 export type Api = CoreApi &
   DesktopApi &
+  SyncApi &
   Partial<LinkApi> &
   Partial<SnapshotApi> &
   AiApi &

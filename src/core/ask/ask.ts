@@ -198,7 +198,7 @@ async function focusContext(focus: AskFocus, cite: (points: KbPoint[], sources: 
       return `The angler asked from the Trips screen. Their trips, newest first:\n${all.map(tripHeadline).join('\n') || 'none saved'}`;
     }
     case 'trip': {
-      const trip = (await trips.list()).find((t) => t.id === focus.id);
+      const trip = (await trips.list()).find((t) => t.uid === focus.uid);
       return trip
         ? `The angler asked while looking at this trip:\n${tripDetail(trip)}`
         : `The angler asked about a trip that no longer exists (${focus.label}).`;

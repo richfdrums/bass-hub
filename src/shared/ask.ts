@@ -9,7 +9,7 @@ export type AskFocus =
   | { kind: 'everything' }
   | { kind: 'gear' }
   | { kind: 'trips' }
-  | { kind: 'trip'; id: number; label: string }
+  | { kind: 'trip'; uid: string; label: string }
   | { kind: 'library' }
   | { kind: 'topic'; id: number; label: string };
 

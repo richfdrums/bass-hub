@@ -7,8 +7,8 @@ import Database from 'better-sqlite3';
 import type { RunResult, SnapshotSummary } from '../../shared/api';
 import type { SqlDatabase, SqlValue } from '../../core/platform';
 
-/** Must match the value src/core/db.ts writes (and SnapshotPlugin.swift checks). */
-const SCHEMA_VERSION = 1;
+/** The newest version this build reads (src/core/db.ts, SnapshotPlugin.swift). A version 1 backup is accepted and migrated when it is opened. */
+const SCHEMA_VERSION = 2;
 
 const BACKUP_KEEP = 5;
 
@@ -27,7 +27,7 @@ function backupCurrent(dbPath: string): void {
 
     const snapshots = fs
       .readdirSync(dir)
-      .filter((name) => name.endsWith('.db'))
+      .filter((name) => name.startsWith('basshub-') && name.endsWith('.db'))
       .map((name) => ({ name, time: fs.statSync(path.join(dir, name)).mtimeMs }))
       .sort((a, b) => b.time - a.time);
 
@@ -98,7 +98,9 @@ function countRows(db: Database.Database): DatabaseSummary | null {
   for (const key of Object.keys(SUMMARY_TABLES) as (keyof DatabaseSummary)[]) {
     const table = SUMMARY_TABLES[key];
     if (db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(table)) {
-      summary[key] = db.prepare(`SELECT COUNT(*) FROM ${table}`).pluck().get() as number;
+      // Version 1 backups have no delete markers; from version 2 on, deleted items don't count.
+      const marked = key !== 'topics' && db.prepare(`PRAGMA table_info(${table})`).all().some((c) => (c as { name: string }).name === 'deleted_at');
+      summary[key] = db.prepare(`SELECT COUNT(*) FROM ${table}${marked ? ' WHERE deleted_at IS NULL' : ''}`).pluck().get() as number;
     } else if (key !== 'topics') {
       return null;
     }
@@ -137,7 +139,7 @@ export function validateSnapshot(
     if (integrity !== 'ok') return { ok: false, error: 'That file is not a valid SQLite database.' };
 
     const version = candidate.pragma('user_version', { simple: true }) as number;
-    if (version !== SCHEMA_VERSION) {
+    if (version < 1 || version > SCHEMA_VERSION) {
       return {
         ok: false,
         error: `That snapshot was made by an incompatible version of Bass Hub (schema v${version}, this build expects v${SCHEMA_VERSION}).`,

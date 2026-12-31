@@ -126,7 +126,7 @@ const FishingTrips = ({ selectedTripId, onTripSelectionHandled, mapsApiKey }) =>
     const [selectedTrip, setSelectedTrip] = useState(null);
     // Ask AI, opened while a trip is shown, starts from that trip.
     useDetailFocus(selectedTrip?.id
-        ? { kind: 'trip', id: selectedTrip.id, label: [selectedTrip.location, selectedTrip.start_date].filter(Boolean).join(', ') }
+        ? { kind: 'trip', uid: selectedTrip.uid, label: [selectedTrip.location, selectedTrip.start_date].filter(Boolean).join(', ') }
         : null);
     const [tempLink, setTempLink] = useState('');
 
